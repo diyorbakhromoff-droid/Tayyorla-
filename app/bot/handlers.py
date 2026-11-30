@@ -204,6 +204,9 @@ async def start(message: Message, state: FSMContext, command: CommandObject | No
     key = "bot.welcome_gift" if args.startswith("r_") else "bot.welcome"
     await send_start_album(message)
     await message.answer(tr(lang, key, name=name, free=settings.free_videos_per_day), reply_markup=kb.main_menu(lang))
+    from .. import pricing
+    # 1+1 aksiya faol bo'lsa — salomlashuvdan keyin aksiya e'loni (bir kishiga bir aksiyada bir marta; o'zi xato chiqarmaydi)
+    await pricing.start_notice(message.bot, message.from_user.id, lang)
 
 
 @router.my_chat_member()

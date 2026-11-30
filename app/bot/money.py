@@ -336,13 +336,15 @@ async def after_topup(bot, p: Payment, user: User | None) -> None:
             except Exception:
                 log.exception("Paket xabarini yuborib bo'lmadi: %s", p.user_id)
     if getattr(p, "song_id", None):
-        from .. import songs
+        from .. import pricing, songs
         async with Session() as s:
             song = await s.get(Song, p.song_id)
             if song and song.owner_id == p.user_id and not song.paid and song.status not in ("preview_queued", "preview_gen"):
                 await songs.pay(s, song, p.user_id)
             await s.commit()
+            bonus = pricing.take_bonus(s)
         songs.wake()
+        await pricing.bonus_notice(bot, bonus)  # 1+1 aksiya: «bepul qo'shiq qo'shildi» (o'zi xato chiqarmaydi)
     try:
         n = await videobot.run_awaiting(p.user_id)
         if n and bot:

@@ -54,16 +54,22 @@
     if (first) setTimeout(() => { openSent = true; App.track("song_open", openInfo); }, 0);
   };
   const promoOn = (s) => !!(s && !s.paid && s.promo && Date.parse(s.promo.until) > Date.now());
-  // aksiya («Barakali juma»): server faqat shu odamga amal qilsa yuboradi (aksiyada hali qo'shiq olmagan); paketdagi qo'shiq bo'lsa
-  // aksiya ishlatilmaydi (avval paketdan olinadi) — shuning uchun ko'rsatilmaydi
-  const saleOf = (m) => (m && m.sale && !(m.credits > 0) && Date.parse(m.sale.until) > Date.now() ? m.sale : null);
+  // aksiya: server faqat shu odamga amal qilsa yuboradi. Bir martalik («Barakali juma», mode: once) — aksiyada hali qo'shiq
+  // olmaganga; paketdagi qo'shiq bo'lsa aksiya ishlatilmaydi (avval paketdan olinadi) — shuning uchun ko'rsatilmaydi.
+  // 1+1 («Super chegirma», mode: plus) — hammaga va bepul qo'shig'i borlarga ham: keyingi qo'shiq bepul, undan keyingi pullik
+  // qo'shiq yana bonus beradi
+  const saleOf = (m) => (m && m.sale && (m.sale.mode === "plus" || !(m.credits > 0)) && Date.parse(m.sale.until) > Date.now() ? m.sale : null);
+  /** 1+1 da narx yonidagi yozuv: «+ 2-qo'shiq bepul» (bonus 1 dan ko'p bo'lsa — «+ N ta qo'shiq bepul»). */
+  const freeTxt = (bonus) => (bonus > 1 ? T("sale.plus_free_n", { n: bonus }) : T("sale.plus_free"));
   /** Aksiyasiz oddiy narx (paket va chegirma solishtirishlari uchun). */
   const regularOf = (m) => (m && m.sale && m.sale.regular) || (m && m.price) || 0;
-  /** Qo'shiq uchun eng arzon taklif: namunadan keyingi chegirma yoki aksiya (narxi teng bo'lsa — chegirma; server ham shunday hisoblaydi). */
+  /** Qo'shiq uchun eng arzon taklif: namunadan keyingi chegirma yoki aksiya (narxi teng bo'lsa — chegirma; server ham shunday hisoblaydi).
+   *  1+1 da har bir pullik qo'shiq aksiyaga kiradi (bonus beriladi): karta doim aksiyaniki, narx — arzonrog'i. */
   const dealOf = (s, m) => {
     if (!s || s.paid) return null;
     const promo = promoOn(s) ? { kind: "promo", price: s.promo.price, until: s.promo.until } : null;
-    const x = saleOf(m), sale = x ? { kind: "sale", name: x.name, price: x.price, until: x.until } : null;
+    const x = saleOf(m), sale = x ? { kind: "sale", name: x.name, price: x.price, until: x.until, plus: x.mode === "plus", bonus: x.bonus || 1 } : null;
+    if (sale && sale.plus) return promo ? { ...sale, price: Math.min(sale.price, promo.price) } : sale;
     return promo && sale ? (sale.price < promo.price ? sale : promo) : promo || sale;
   };
   /** «bugun 23:59», «ertaga 12:00» yoki «30-noyabr 23:59» — qurilma vaqtida. */
@@ -79,9 +85,13 @@
     const x = saleOf(m);
     if (!x || !m.on) return "";
     const off = x.regular > x.price ? Math.round(100 - (100 * x.price) / x.regular) : 0;
+    // 1+1: «69 000 (chizilgan) 39 000 so'm + 2-qo'shiq bepul — 3-dekabr 23:59 gacha»
+    const line = x.mode === "plus"
+      ? `${x.regular > x.price ? `<s>${esc(money(x.regular))}</s> ` : ""}${esc(T("sale.plus_bar", { sum: money(x.price), free: freeTxt(x.bonus), when: untilText(x.until) }))}`
+      : `${esc(T("sale.bar", { sum: money(x.price), when: untilText(x.until) }))} <s>${esc(money(x.regular))}</s>`;
     return `<${tag}${tag === "button" ? ' type="button"' : ""} class="sale-bar" id="saleBar"><span class="em" aria-hidden="true">🎉</span>
-      <span class="tx"><b>${esc(x.name)}</b><small>${esc(T("sale.bar", { sum: money(x.price), when: untilText(x.until) }))} <s>${esc(money(x.regular))}</s></small></span>
-      ${off ? `<span class="badge pink">−${off}%</span>` : ""}</${tag}>`;
+      <span class="tx"><b>${esc(x.name)}</b><small>${line}</small></span>
+      ${x.mode === "plus" ? '<span class="badge green">1+1</span>' : off ? `<span class="badge pink">−${off}%</span>` : ""}</${tag}>`;
   };
   const limitSeen = new Set(); // «bepul namuna tugadi» ko'rsatilgan qo'shiqlar (har biri bir marta yoziladi)
 
@@ -104,10 +114,11 @@
     players = [];
   };
   App.stopSongAudio = stopPlayers;
-  /** Chegirma tugashiga qolgan vaqt: «11:42:08». */
-  const left = (until) => {
-    const sec = Math.max(0, Math.floor((Date.parse(until) - Date.now()) / 1000));
-    return [Math.floor(sec / 3600), Math.floor((sec % 3600) / 60), sec % 60].map((x, i) => (i ? String(x).padStart(2, "0") : String(x))).join(":");
+  /** Chegirma tugashiga qolgan vaqt: «11:42:08»; days — aksiya sanog'i: bir kundan ko'p bo'lsa «3 kun 09:12:33». */
+  const left = (until, days = false) => {
+    const all = Math.max(0, Math.floor((Date.parse(until) - Date.now()) / 1000)), d = days ? Math.floor(all / 86400) : 0, sec = all - d * 86400;
+    const hms = [Math.floor(sec / 3600), Math.floor((sec % 3600) / 60), sec % 60].map((x, i) => (i || d ? String(x).padStart(2, "0") : String(x))).join(":");
+    return d ? `${T("sale.days", { n: d })} ${hms}` : hms;
   };
   /** Qo'shiq paketlari: tanlash va balansdan sotib olish (yetmasa — Click orqali to'ldirish, keyin o'zi faollashadi). */
   App.songPacks = ({ song = 0, onSingle, onDone, pick: want = 0 } = {}) => {
@@ -256,6 +267,36 @@
   App.songMusic = (s) => ({ mode: "own", url: s.file, name: songTitle(s), dur: 0, start: Math.max(0, (s.chorus_at || 0) - 1), agree: true });
   App.takePendingSongMusic = () => { const m = store.json(PEND); if (m) store.del(PEND); return m; };
 
+  // ---------------------------------------------------------------- 1+1 aksiya: katta karta (bosh sahifa va «Musiqalar» tepasi)
+  /** «1 ta qo'shiq puliga 2 ta qo'shiq»: faqat 1+1 aksiya faol bo'lsa, aks holda bo'sh satr. */
+  App.salePromoHtml = (m = S.sm) => {
+    const x = saleOf(m);
+    if (!x || x.mode !== "plus" || !m.on) return "";
+    const n = x.bonus || 1, have = (m.credits || 0) > 0;
+    return `<section class="sale-hero" id="salePromoCard" aria-label="${esc(x.name)}">
+        <div class="sh-top"><span class="badge solid">${esc(T("sale.badge", { name: x.name }))}</span>
+          <span class="sh-timer" aria-label="${esc(T("sale.timer_aria"))}">⏳ <b data-sale-left>${esc(left(x.until, true))}</b></span></div>
+        <div class="sh-head"><h2>${esc(n > 1 ? T("sale.promo_t_n", { k: n + 1 }) : T("sale.promo_t"))}</h2>${disc()}</div>
+        <div class="sh-price">${x.regular > x.price ? `<s>${esc(money(x.regular))}</s>` : ""}<b>${esc(money(x.price))}</b>
+          <span class="badge sh-free">${esc(freeTxt(n))}</span></div>
+        <p>${have ? `<b>${esc(T("sale.promo_have", { n: m.credits }))}</b> ` : ""}${esc(T("sale.promo_s", { n, when: untilText(x.until) }))}</p>
+        <button type="button" class="btn gold" data-sale-go>${esc(T("sale.promo_go"))}</button></section>`;
+  };
+  let promoTimer = 0;
+  /** Karta tugmasi (yangi qo'shiq oynasi) va vaqt sanog'i; aksiya tugasa karta yo'qoladi. */
+  const bindPromo = (root) => {
+    $$("[data-sale-go]", root).forEach((b) => (b.onclick = () => { haptic(); App.songWizard(); }));
+    clearInterval(promoTimer);
+    const x = saleOf(S.sm);
+    if (!x || !$("[data-sale-left]", root)) return;
+    promoTimer = setInterval(() => {
+      const els = $$("[data-sale-left]").filter((e) => e.isConnected);
+      if (!els.length) { clearInterval(promoTimer); return; }
+      if (Date.parse(x.until) <= Date.now()) { clearInterval(promoTimer); $$("#salePromoCard").forEach((c) => c.remove()); return; }
+      els.forEach((e) => (e.textContent = left(x.until, true)));
+    }, 1000);
+  };
+
   // ---------------------------------------------------------------- bosh sahifa kartochkasi
   const cardState = () => {
     const m = S.sm, on = !m || m.on, sale = on && saleOf(m);
@@ -274,12 +315,15 @@
       <button type="button" class="linkbtn sc-mine" id="songMine" ${n ? "" : "hidden"}>${icon("music", "xs")}<span>${esc(T("song.home_mine", { n }))}</span></button>`;
   };
   App.bindSongCard = (el) => {
-    const card = $("#songCard", el), mine = $("#songMine", el);
+    const card = $("#songCard", el), mine = $("#songMine", el), slot = $("#salePromo", el);
     if (!card) return;
     card.onclick = () => { haptic(); App.songWizard(); };
     mine.onclick = () => { haptic(); App.tab("songs"); };
+    if (slot) bindPromo(slot);
     Promise.all([App.songMeta(), App.songList()]).then(([, list]) => {
       if (!card.isConnected) return;
+      // 1+1 aksiya kartasi (bosh sahifada hero ostida): ma'lumot kelgach chiziladi yoki yo'qoladi
+      if (slot) { slot.innerHTML = App.salePromoHtml(); bindPromo(slot); }
       const c = cardState(), b = $("#songBadge", card);
       b.textContent = c.badge; b.className = `badge ${c.on ? "gold" : "lilac"}`;
       $("#songNote", card).textContent = c.note;
@@ -341,7 +385,8 @@
       const maxOff = Math.max(0, ...pk.map((x) => x.off || 0));
       // paketi bor mijozga ham — qoldiq eslatmasi va «yana paket olish» kartochkalari
       const has = (m.credits || 0) > 0;
-      const packs = !m.on ? "" : (has ? `<section class="mz-credit">${icon("music")}<span><b>${esc(T("sp.have", { n: m.credits }))}</b>${esc(T("sp.have_s"))}</span></section>` : "")
+      // aksiyada bepul qo'shiq olgan (yoki 1+1 aksiya faol) — «Sizda N ta bepul qo'shiq bor»
+      const packs = !m.on ? "" : (has ? `<section class="mz-credit">${icon("music")}<span><b>${esc(T(m.gift ? "sale.have" : "sp.have", { n: m.credits }))}</b>${esc(T(m.gift ? "sale.have_s" : "sp.have_s"))}</span></section>` : "")
         + (pk.length ? `<section><div class="mz-ph"><h2 class="mz-h">${esc(T(has ? "sp.more" : "sp.title"))}</h2>${maxOff ? `<span class="badge green">${esc(T("sp.upto", { n: maxOff }))}</span>` : ""}</div>
             <p class="mz-pk-sub">${esc(T("sp.list_s"))}</p>
             <div class="mz-packs">${pk.map((x) => `<button type="button" class="mz-pack${x.n === 3 ? " hot" : ""}" data-pack="${x.n}">
@@ -349,8 +394,11 @@
               <b>${esc(T("sp.n", { n: x.n }))}</b><span class="pr">${esc(money(x.price))}</span>
               <small>${esc(T("sp.each", { sum: money(x.each) }))}${x.off ? ` · <i>−${+x.off}%</i>` : ""}</small></button>`).join("")}</div></section>` : "");
       const mine = list.length ? `<section class="stack"><h2 class="mz-h" style="margin-bottom:0">${esc(T("song.mine"))}</h2>${list.map(row).join("")}</section>` : "";
-      box.innerHTML = saleBar(m, "button") + hero + styles + packs + (list.length ? mine : how);
+      // 1+1 aksiya — eng tepada katta karta (paketlardan ham yuqorida); bir martalik — ingichka banner
+      const promo = App.salePromoHtml(m);
+      box.innerHTML = (promo || saleBar(m, "button")) + hero + styles + packs + (list.length ? mine : how);
       const sb = $("#saleBar", box); if (sb) sb.onclick = () => { haptic(); App.songWizard(); };
+      if (promo) bindPromo(box);
       $$("[data-pack]", box).forEach((b) => (b.onclick = () => { haptic(); App.songPacks({ pick: +b.dataset.pack, onDone: () => App.render() }); }));
       const nb = $("#slNew"); if (nb) nb.onclick = () => { haptic(); App.songWizard(); };
       $$("[data-demo]", box).forEach((b) => (b.onclick = () => { haptic(); playDemo(b); }));
@@ -593,11 +641,15 @@
       const price = s.paid ? s.price : deal ? Math.min(deal.price, m.price || deal.price) : m.price || 0;
       const reg = regularOf(m) || s.regular;
       const dealCard = (x) => {
-        const sale = x.kind === "sale", off = reg > x.price ? Math.round(100 - (100 * x.price) / reg) : 0;
-        return `<section class="card sp-deal${sale ? " sale" : ""}" role="status">
-            <div class="sp-deal-top"><span class="badge gold">${esc(sale ? T("sale.badge", { name: x.name }) : T("sp.deal_badge"))}</span><span class="sp-timer" aria-label="${esc(T(sale ? "sale.timer_aria" : "sp.timer_aria"))}">⏳ <b id="dealT">${esc(left(x.until))}</b></span></div>
-            <div class="sp-price"><s>${esc(money(reg))}</s><b>${esc(money(x.price))}</b>${off ? `<span class="badge pink">−${off}%</span>` : ""}</div>
-            <p>${esc(sale ? T("sale.text", { when: untilText(x.until), sum: money(reg) }) : T("sp.deal_text", { sum: money(reg) }))}</p></section>`;
+        const sale = x.kind === "sale", off = reg > x.price ? Math.round(100 - (100 * x.price) / reg) : 0, when = sale ? untilText(x.until) : "";
+        // 1+1: «69 000 (chizilgan) 39 000 so'm + 2-qo'shiq bepul»; bepul qo'shig'i bor odamga — bu qo'shiq bepulligi va keyingi bonus
+        const text = x.plus ? (credits ? T("sale.plus_have", { c: credits, n: x.bonus, when }) : T("sale.plus_text", { n: x.bonus, when }))
+          : sale ? T("sale.text", { when, sum: money(reg) }) : T("sp.deal_text", { sum: money(reg) });
+        return `<section class="card sp-deal${sale ? " sale" : ""}${x.plus ? " plus" : ""}" role="status">
+            <div class="sp-deal-top"><span class="badge gold">${esc(sale ? T("sale.badge", { name: x.name }) : T("sp.deal_badge"))}</span><span class="sp-timer" aria-label="${esc(T(sale ? "sale.timer_aria" : "sp.timer_aria"))}">⏳ <b id="dealT">${esc(left(x.until, sale))}</b></span></div>
+            <div class="sp-price">${reg > x.price ? `<s>${esc(money(reg))}</s>` : ""}<b>${esc(money(x.price))}</b>${x.plus ? `<span class="badge green">${esc(freeTxt(x.bonus))}</span>`
+              : off ? `<span class="badge pink">−${off}%</span>` : ""}</div>
+            <p>${esc(text)}</p></section>`;
       };
       const st = s.status;
       const stepCls = (i) => {
@@ -624,25 +676,30 @@
       if (s.error && st !== "failed" && !s.busy) body += App.errBox(s.error);
       if (st === "lyrics") {
         body += lyrCard(true) + `<p class="hint" style="text-align:center">${esc(T("song.lyrics_hint"))}</p>`;
-        if (deal && deal.kind === "sale" && !credits) body += dealCard(deal);  // aksiya — she'r bosqichida ham (narx shu yerda ko'rinadi)
+        // aksiya — she'r bosqichida ham (narx shu yerda ko'rinadi); 1+1 — bepul qo'shig'i borlarga ham
+        if (deal && deal.kind === "sale" && (!credits || deal.plus)) body += dealCard(deal);
         const free = (m.free_previews || 0) > 0;
         // bepul namuna tugagan: tugma chiqmaydi — statistikada «limitga yetgan» bo'lib ko'rinsin (qaysi limitligini server aniqlaydi)
         if (!free && S.sm && !limitSeen.has(s.id)) { limitSeen.add(s.id); App.track("sample_limit", { ref: refOf(s.id) }); }
+        // aksiyadagi bepul qo'shiq bilan olinadi — tugmada narx emas, «Bepul olish»
+        const buyTxt = credits && m.gift ? `🎁 ${T("sale.use", { n: credits })}` : "";
         cta = free ? `<button type="button" class="btn" id="pvBtn">${icon("headphones", "s")}${esc(T("song.listen", { n: m.preview_seconds || 20 }))}</button>
-            <button type="button" class="link sg-buy" id="buyBtn">${esc(T("song.buy_now", { sum: money(price) }))}</button>
+            <button type="button" class="link sg-buy" id="buyBtn">${esc(buyTxt || T("song.buy_now", { sum: money(price) }))}</button>
             <small class="hint" style="display:block;text-align:center">${esc(T("song.free_left", { n: m.free_previews }))}</small>`
-          : `<button type="button" class="btn" id="buyBtn">${esc(T("song.buy", { sum: money(price) }))}</button><small class="warn">${esc(T("song.free_used"))}</small>`;
+          : `<button type="button" class="btn" id="buyBtn">${esc(buyTxt || T("song.buy", { sum: money(price) }))}</button><small class="warn">${esc(T("song.free_used"))}</small>`;
       } else if (st === "preview_queued" || st === "preview_gen") {
         body += gen(T("song.gen_preview"), T("song.gen_preview_s")) + lyrCard(false);
       } else if (st === "preview_ready") {
-        if (deal && !credits) body += dealCard(deal);
+        if (deal && (!credits || deal.plus)) body += dealCard(deal);
         body += `<section class="card sg-pv"><div class="card-h"><h2>${icon("headphones", "s")}${esc(T("song.preview_t", { n: m.preview_seconds || 20 }))}</h2></div>
             ${s.preview ? playerHtml(s.preview, T("song.preview_t", { n: m.preview_seconds || 20 })) : ""}
             <p class="sg-pv-note">${esc(T("song.preview_note", { sum: money(price) }))}</p>
             <ul class="sg-get">${["song.get1", "song.get2", "song.get3"].map((k) => `<li>${icon("check", "s")}${esc(T(k))}</li>`).join("")}</ul></section>`
           + lyrCard(editable);
         const best = packs.find((x) => x.n === 3) || packs[0];
-        cta = credits ? `<button type="button" class="btn" id="buyBtn">🎟 ${esc(T("sp.use", { n: credits }))}</button><small>${esc(T("sp.use_s"))}</small>
+        // aksiyada berilgan bepul qo'shiq bor (gift) — «Bepul olish», aks holda paketdan
+        cta = credits ? `${m.gift ? `<button type="button" class="btn" id="buyBtn">🎁 ${esc(T("sale.use", { n: credits }))}</button><small>${esc(T("sale.use_s"))}</small>`
+            : `<button type="button" class="btn" id="buyBtn">🎟 ${esc(T("sp.use", { n: credits }))}</button><small>${esc(T("sp.use_s"))}</small>`}
           ${packs.length ? `<button type="button" class="link sg-buy" id="packMore">${esc(T("sp.more"))}</button>` : ""}`
           : `<button type="button" class="btn" id="buyBtn">${esc(T("song.buy_full", { sum: money(price) }))}</button>
           ${best ? `<button type="button" class="link sg-buy" id="packBtn">${esc(T("sp.or", { n: best.n, sum: money(best.price) }))}</button>`
@@ -697,7 +754,7 @@
             draw();
             return;
           }
-          t.textContent = left(deal.until);
+          t.textContent = left(deal.until, deal.kind === "sale");
         }, 1000);
       }
       if (p.packs && drawnWithMeta && !s.paid) { p.packs = 0; setTimeout(packsFor, 120); }
@@ -755,8 +812,11 @@
       }
       App.busy(btn, true);
       try {
-        song = await api(`/api/songs/${song.id}/pay`, {}); remember(song);
-        notify("success"); toast(T("song.paid"), 3200);
+        const r = await api(`/api/songs/${song.id}/pay`, {}), bonus = r.bonus || 0;
+        delete r.bonus; song = r; remember(song);
+        // 1+1: pullik qo'shiq uchun bepul qo'shiq qo'shildi (botga ham xabar keladi); hisob darhol yangilanadi
+        notify("success"); toast(bonus ? `${T("song.paid")}. ${T("sale.bonus_toast", { n: bonus })}` : T("song.paid"), bonus ? 5000 : 3200);
+        if (bonus && S.sm) S.sm.credits = (S.sm.credits || 0) + bonus;
         App.refreshMe().catch(() => {}); App.songMeta(true).catch(() => {});
         draw(); tick();
       } catch (e) {

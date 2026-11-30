@@ -900,7 +900,8 @@
     $$("[data-user]", $("#u-list")).forEach((tr) => (tr.onclick = () => userSheet(+tr.dataset.user)));
     if ($("#pg-prev")) { $("#pg-prev").onclick = () => { S.upage--; render(); }; $("#pg-next").onclick = () => { S.upage++; render(); }; }
   }
-  const TX = { topup: "To'ldirish", video: "Video", site: "Taklifnoma", package: "Mehmon paketi", refund: "Qaytarildi", upgrade: "Tarifni oshirish", admin: "Admin tuzatishi", bonus: "Bonus" };
+  const TX = { topup: "To'ldirish", video: "Video", site: "Taklifnoma", package: "Mehmon paketi", refund: "Qaytarildi", upgrade: "Tarifni oshirish", admin: "Admin tuzatishi", bonus: "Bonus",
+    song: "Qo'shiq", song_pack: "Qo'shiq paketi", song_credit: "Qo'shiq (bepul/paketdan)", song_bonus: "Aksiya: +bepul qo'shiq" };
   const SITE_ST = { draft: ["namuna", "warn"], pending: ["to'lov tekshirilmoqda", "warn"], paid: ["sotib olingan", "good"] };
   const JOB = { free: "Bepul", bonus: "Bonus", paid: "Pullik", package: "Paket", refunded: "Qaytarilgan" };
   const JST = { done: "tayyor", awaiting_payment: "to'lov kutilmoqda", failed: "xato", queued: "navbatda", rendering: "tayyorlanmoqda" };
@@ -1547,28 +1548,47 @@
     // aksiya tugash vaqti: datetime-local maydoni Toshkent vaqtida (UTC+5, yozgi vaqt yo'q), serverga «+05:00» bilan ketadi
     const tzInput = (s) => { const t = fromUTC(s); return t ? new Date(t.getTime() + 5 * 3600e3).toISOString().slice(0, 16) : ""; };
     const saleUntilIn = () => d.saleIn || (d.sale.until && fromUTC(d.sale.until) > Date.now() ? tzInput(d.sale.until) : `${localISO(new Date())}T23:59`);
+    // aksiya turi: bir martalik (har kishiga bitta qo'shiq) yoki 1+1 (har bir sotib olingan qo'shiqqa bepul qo'shiq)
+    const SALE_MODES = [["once", "Bir martalik chegirma"], ["plus", "1+1: har bir sotib olingan qo'shiqqa 1 ta bepul qo'shiq"]];
     const saleBlock = (one) => {
-      const sl = d.sale, s0 = d.sale0, ss = d.sale_stats || {};
+      const sl = d.sale, s0 = d.sale0, ss = d.sale_stats || {}, pre = d.sale_preset, plus = sl.mode === "plus";
       const off = one > sl.price ? Math.round(100 - (100 * sl.price) / one) : 0;
-      const state = d.sale_active ? tag(`Faol — ${dt(s0.until)} gacha`, "good") : s0.on && s0.id ? tag("Tugadi") : tag("O'chirilgan");
+      const state = d.sale_active ? tag(`Faol (${s0.mode === "plus" ? "1+1" : "bir martalik"}) — ${dt(s0.until)} gacha`, "good") : s0.on && s0.id ? tag("Tugadi") : tag("O'chirilgan");
+      const about = plus
+        ? `Yoqilganda ilovada qo'shiq «${fmt(sl.price)} so'm + 2-qo'shiq bepul» bo'lib ko'rinadi, banner va vaqt sanog'i chiqadi. Aksiya narxi <b>har bir</b> sotib olingan qo'shiqqa
+            amal qiladi (bir kishiga cheklov yo'q, yangi foydalanuvchilarga ham) va har bir pullik qo'shiq uchun hisobiga ${fmt(sl.bonus || 1)} ta bepul qo'shiq qo'shiladi
+            (botga xabar boradi). Bepul qo'shiq bilan olingan qo'shiqqa bonus berilmaydi — keyingi pullik qo'shiqqa yana beriladi. Berilgan bepul qo'shiqlar
+            <b>aksiya tugagach ham saqlanadi</b>. Paketdagi qo'shiqlar avvalgidek paketdan olinadi.`
+        : `Yoqilganda ilovada qo'shiq narxi aksiya narxiga tushadi, banner va vaqt sanog'i chiqadi. Har bir kishi bitta qo'shiqni aksiya narxida oladi,
+            keyingilari oddiy narxda; paketdagi qo'shiqlar avvalgidek paketdan olinadi.`;
+      const kpi = (n, t) => `<div><b>${n}</b><span>${t}</span></div>`;
+      const kpis = (s0.mode === "plus" ? [kpi(fmt(ss.buyers || 0), "kishi aksiyada sotib oldi"), kpi(fmt(ss.songs || 0), "qo'shiq aksiya narxida sotildi"),
+        kpi(fmt(ss.revenue || 0), "aksiyadan tushum, so'm"), kpi(fmt(ss.bonus_given || 0), "bepul qo'shiq berildi"),
+        kpi(fmt(ss.bonus_used || 0), "bepul qo'shiq ishlatildi")]
+        : [kpi(fmt(ss.buyers || 0), "kishi aksiya narxida sotib oldi"), kpi(fmt(ss.revenue || 0), "aksiyadan tushum, so'm")])
+        .concat(kpi(s0.id && s0.until ? dt(s0.until) : "—", d.sale_active ? "tugaydi" : "oxirgi aksiya tugash vaqti"));
       return `<section class="blk" id="sale-blk"><div class="bh"><h2>Aksiya</h2>${state}</div>
         <div class="form">
-          <label class="row sw"><input type="checkbox" id="sl-on" ${sl.on ? "checked" : ""}> Aksiya yoqilgan — bitta qo'shiq aksiya narxida, har bir kishiga bir marta</label>
+          ${pre ? `<div class="row"><button type="button" class="btn" id="sl-preset">Super chegirma (3 kun)</button>
+            <span class="muted" style="font-size:12.5px">To'ldiradi: «${esc(pre.name)}», 1+1, ${fmt(pre.price)} so'm, har bir qo'shiqqa ${fmt(pre.bonus)} ta bepul, ${dt(pre.until)} gacha
+              (bugundan 3 kun keyingi kunning 23:59 i, Toshkent vaqti). Tekshirib, «Saqlash» ni o'zingiz bosasiz.</span></div>` : ""}
+          <label class="row sw"><input type="checkbox" id="sl-on" ${sl.on ? "checked" : ""}> Aksiya yoqilgan — ${plus ? "har bir qo'shiq aksiya narxida, har biriga bepul qo'shiq" : "bitta qo'shiq aksiya narxida, har bir kishiga bir marta"}</label>
+          <div class="f">Turi
+            <div class="row" role="group" aria-label="Aksiya turi" style="margin-top:6px">${SALE_MODES.map(([k, l]) =>
+              `<button type="button" class="chip" data-slmode="${k}" aria-pressed="${(sl.mode || "once") === k}">${esc(l)}</button>`).join("")}</div></div>
           <div class="fields">
             <label class="f">Nomi<input class="in" id="sl-name" maxlength="40" value="${esc(sl.name)}"><small>ilovada «🎉 ${esc(sl.name)}» bo'lib ko'rinadi</small></label>
-            <label class="f">Aksiya narxi<input class="in" type="number" min="1000" step="1000" id="sl-price" value="${sl.price}"><small>oddiy narx ${fmt(one)}${off ? ` → −${off}%` : ""}</small></label>
+            <label class="f">Aksiya narxi<input class="in" type="number" min="1000" step="1000" id="sl-price" value="${sl.price}"><small>oddiy narx ${fmt(one)}${off ? ` → −${off}%` : ""}${plus ? " + bepul qo'shiq" : ""}</small></label>
+            ${plus ? `<label class="f">Har bir sotib olingan qo'shiqqa bepul<input class="in" type="number" min="1" max="5" step="1" id="sl-bonus" value="${sl.bonus || 1}"><small>ta qo'shiq (odatda 1)</small></label>` : ""}
             <label class="f">Tugash vaqti<input class="in" type="datetime-local" id="sl-until" value="${saleUntilIn()}"><small>Toshkent vaqti</small></label>
           </div>
-          <p class="muted" style="font-size:12.5px">Yoqilganda ilovada qo'shiq narxi aksiya narxiga tushadi, banner va vaqt sanog'i chiqadi. Har bir kishi bitta qo'shiqni aksiya narxida oladi,
-            keyingilari oddiy narxda; paketdagi qo'shiqlar avvalgidek paketdan olinadi. Aksiya davomida avtomatik chegirma xabarlari (taklif, eslatma, eski namunalarga) to'xtab turadi
-            va tugagach o'zi davom etadi. Aksiya tugashidan oldin ochilgan to'lovning puli 2 soat ichida tushsa ham qo'shiq aksiya narxida olinadi.
-            Har safar qayta yoqilganda yangi aksiya boshlanadi (hamma yana bitta qo'shiqni aksiya narxida ola oladi).</p>
+          <p class="muted" style="font-size:12.5px">${about} Aksiya davomida avtomatik chegirma xabarlari (taklif, eslatma, eski namunalarga) to'xtab turadi
+            va tugagach o'zi davom etadi. Aksiya tugashidan oldin ochilgan to'lovning puli 2 soat ichida tushsa ham qo'shiq aksiya narxida${plus ? " (bonusi bilan)" : ""} olinadi.
+            Har safar qayta yoqilganda yoki turi o'zgarganda yangi aksiya boshlanadi${plus ? " (hisob yangidan)" : " (hamma yana bitta qo'shiqni aksiya narxida ola oladi)"}.</p>
           <div class="row"><button type="button" class="btn" id="sl-ann" ${d.sale_active ? "" : "disabled"}>E’lon tayyorlash</button>
             <span class="muted" style="font-size:12.5px">${d.sale_active ? "«Xabar yuborish» tayyor matn bilan ochiladi — tekshirib, o'zingiz yuborasiz." : "Avval aksiyani yoqib, «Saqlash» ni bosing."}</span></div>
         </div>
-        <div class="kpis pr-kpi"><div><b>${fmt(ss.buyers || 0)}</b><span>kishi aksiya narxida sotib oldi</span></div>
-          <div><b>${fmt(ss.revenue || 0)}</b><span>aksiyadan tushum, so'm</span></div>
-          <div><b>${s0.id && s0.until ? dt(s0.until) : "—"}</b><span>${d.sale_active ? "tugaydi" : "oxirgi aksiya tugash vaqti"}</span></div></div></section>`;
+        <div class="kpis pr-kpi">${kpis.join("")}</div></section>`;
     };
     const draw = () => {
       const one = d.prices.song, st = d.stats, bf = d.backfill || {};
@@ -1663,22 +1683,40 @@
       $("#sl-ann").onclick = async (e) => {
         const btn = e.currentTarget, sl = d.sale0;
         // e'lon saqlangan aksiya bo'yicha tayyorlanadi — o'zgartirilgan, lekin saqlanmagan qiymatlar bo'lsa avval saqlash kerak
-        if (!$("#sl-on").checked || $("#sl-name").value.trim() !== sl.name || +$("#sl-price").value !== sl.price || $("#sl-until").value !== tzInput(sl.until)) {
+        if (!$("#sl-on").checked || $("#sl-name").value.trim() !== sl.name || +$("#sl-price").value !== sl.price || $("#sl-until").value !== tzInput(sl.until)
+            || (d.sale.mode || "once") !== (sl.mode || "once") || ($("#sl-bonus") && +$("#sl-bonus").value !== (sl.bonus || 1))) {
           toast("Aksiyada saqlanmagan o'zgarish bor — avval «Saqlash» ni bosing", true); return;
         }
         btn.disabled = true;
         try { S.prefill = await api("/api/admin/pricing/sale/announce"); go("broadcast"); }
         catch (err) { toast(err.message, true); btn.disabled = false; }
       };
+      // aksiya turi: forma qayta chiziladi (bepul qo'shiq soni maydoni va izoh turiga qarab)
+      $$("[data-slmode]").forEach((b) => (b.onclick = () => { read(); d.sale = { ...d.sale, mode: b.dataset.slmode }; draw(); }));
+      // «Super chegirma (3 kun)»: formani to'ldiradi (yoqilgan, 1+1, 39 000, 1 ta bepul, 3 kun) — saqlash adminning o'zida
+      if ($("#sl-preset")) $("#sl-preset").onclick = () => {
+        const p = d.sale_preset;
+        read();
+        d.sale = { ...d.sale, on: true, name: p.name, mode: p.mode, price: p.price, bonus: p.bonus };
+        d.saleIn = tzInput(p.until);
+        draw();
+        toast(`«${p.name}» to'ldirildi — tekshirib, «Saqlash» ni bosing`);
+      };
       $("#pr-save").onclick = async (e) => {
         const btn = e.currentTarget; btn.disabled = true;
         try {
           read();
           if (d.ab.on && !(d.ab0 || {}).on && !confirm(`A/B yoqilsinmi? Chegirma oladiganlarning yarmi ${fmt(d.ab.price)} so'm, qolgani ${fmt(d.promo.price)} so'm taklif oladi.`)) { btn.disabled = false; return; }
-          const sl = d.sale;
-          if (sl.on && !d.sale_active && !confirm(`Aksiya yoqilsinmi?\n\n«${sl.name}»: bitta qo'shiq ${fmt(sl.price)} so'm (oddiy narx ${fmt(d.prices.song)} so'm), ${dt(sl.until)} gacha (Toshkent vaqti). `
-            + "Har bir kishiga bir marta. Ilovada darhol ko'rinadi, avtomatik chegirma xabarlari aksiya tugaguncha to'xtaydi.")) { btn.disabled = false; return; }
-          if (!sl.on && d.sale_active && !confirm("Aksiya to'xtatilsinmi? Ilovada narx darhol oddiy narxga qaytadi.")) { btn.disabled = false; return; }
+          const sl = d.sale, plus = sl.mode === "plus";
+          const turned = sl.on && d.sale_active && (sl.mode || "once") !== (d.sale0.mode || "once");  // faol aksiyaning turi o'zgardi — yangi aksiya
+          if (sl.on && (!d.sale_active || turned) && !confirm((plus
+            ? `Aksiya yoqilsinmi?\n\n«${sl.name}» (1+1): har bir qo'shiq ${fmt(sl.price)} so'm (oddiy narx ${fmt(d.prices.song)} so'm) va har bir sotib olingan qo'shiqqa ${fmt(sl.bonus || 1)} ta bepul qo'shiq, `
+              + `${dt(sl.until)} gacha (Toshkent vaqti). Hamma uchun, har bir xaridga. `
+            : `Aksiya yoqilsinmi?\n\n«${sl.name}»: bitta qo'shiq ${fmt(sl.price)} so'm (oddiy narx ${fmt(d.prices.song)} so'm), ${dt(sl.until)} gacha (Toshkent vaqti). Har bir kishiga bir marta. `)
+            + "Ilovada darhol ko'rinadi, avtomatik chegirma xabarlari aksiya tugaguncha to'xtaydi."
+            + (turned ? "\n\nAksiya turi o'zgaryapti — yangi aksiya boshlanadi, hisob yangidan." : ""))) { btn.disabled = false; return; }
+          if (!sl.on && d.sale_active && !confirm("Aksiya to'xtatilsinmi? Ilovada narx darhol oddiy narxga qaytadi."
+            + (d.sale0.mode === "plus" ? " Berilgan bepul qo'shiqlar mijozlarda qoladi." : ""))) { btn.disabled = false; return; }
           const r = await api("/api/admin/pricing", { prices: d.prices, packs: d.packs, promo: d.promo, ab: d.ab, sale: d.sale });
           d = { ...d, ...r, ab0: r.ab, saleIn: "" }; formSale(); toast("Saqlandi — yangi narxlar ishlayapti"); draw();
         }
@@ -1695,7 +1733,8 @@
       d.ab = { on: $("#ab-on").checked, price: +$("#ab-price").value || 0 };
       d.saleIn = $("#sl-until").value;
       d.sale = { ...d.sale, on: $("#sl-on").checked, name: $("#sl-name").value.trim(), price: +$("#sl-price").value || 0,
-        until: d.saleIn ? `${d.saleIn}:00+05:00` : null };
+        until: d.saleIn ? `${d.saleIn}:00+05:00` : null, mode: d.sale.mode || "once",
+        bonus: $("#sl-bonus") ? +$("#sl-bonus").value || 1 : d.sale.bonus || 1 };
       d.promo = { on: $("#pm-on").checked, price: +$("#pm-price").value || 0, hours: +$("#pm-hours").value || 0, delay: +$("#pm-delay").value || 0,
         reminders: $("#pm-rem").value.split(/[,;\s]+/).map((x) => parseFloat(x.replace(",", "."))).filter((x) => x > 0).map((x) => Math.round(x * 60)) };
     };

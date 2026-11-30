@@ -401,7 +401,8 @@ async def collect(s, cfg: dict, now: datetime) -> list[Job]:
                 Site.owner_id.in_(song_uids), Site.status == "paid", Site.kind == "site").distinct())).scalars().all())
         sale = sale_of(await pcfg(), now) if song_uids else None
         sale_used = set()
-        if sale:  # aksiya: xabardagi narx ilovadagi bilan bir xil bo'lsin (aksiyada qo'shiq olganlarga — oddiy narx)
+        if sale and sale.get("mode") != "plus":  # bir martalik aksiya: xabardagi narx ilovadagi bilan bir xil bo'lsin
+            # (aksiyada qo'shiq olganlarga — oddiy narx; 1+1 da aksiya narxi hammaga)
             sale_used = set((await s.execute(select(Event.user_id).where(
                 Event.user_id.in_(song_uids), Event.kind == EV_SALE, Event.ref == f"sale:{sale['id']}"))).scalars().all())
         keep = []

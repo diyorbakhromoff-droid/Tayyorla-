@@ -293,6 +293,21 @@ async def main() -> None:
     await nudges.run_once(bot, t2)
     got = {u: t for u, t, *_ in bot.sent}
     assert "19 000" in got[750] and "69 000" in got[751], got
+    # 1+1 aksiyada narx hammaga, aksiyada qo'shiq olganlarga ham — aksiya narxi
+    t3 = t2 + timedelta(days=30)
+    await store.put(pricing.KEY, {**cfg, "sale": {**cfg["sale"], "on": True, "id": "t3", "mode": "plus", "price": 39000,
+                                                  "until": (t3 + timedelta(hours=5)).isoformat()}})
+    async with Session() as s:
+        for uid in (752, 753):
+            s.add(User(tg_id=uid, first_name="Aziza", created_at=t3 - timedelta(days=60)))
+            s.add(Song(owner_id=uid, status="preview_ready", recipient="Ona", title="Onajon", lyrics="x", preview="/media/p.mp3",
+                       created_at=t3 - timedelta(hours=5), preview_at=t3 - timedelta(hours=3)))
+        s.add(Event(user_id=753, kind=pricing.EV_SALE, ref="sale:t3", num=39000))
+        await s.commit()
+    bot.sent.clear()
+    await nudges.run_once(bot, t3)
+    got = {u: t for u, t, *_ in bot.sent}
+    assert "39 000" in got[752] and "39 000" in got[753], got
     await store.put(pricing.KEY, cfg)
     print("✅ Progrev, namuna limiti va to'ldirish tekshiruvlari o'tdi")
 

@@ -356,8 +356,10 @@ def _public_name(prefix: str) -> str:
 
 async def quote(s, uid: int, song: Song | None = None) -> tuple[int, dict | None]:
     """(narx, aksiya). Sayt egasi uchun (song_site_price > 0 bo'lsa) arzonroq narx; qo'shiqda faol chegirma bo'lsa —
-    chegirma narxi; aksiya faol va bu odam aksiyada hali qo'shiq olmagan bo'lsa — shulardan eng arzoni. Aksiya narxi
-    qo'llanganda ikkinchi qiymat aksiya ({"id", "name", "price", "until", "regular"}), aks holda None."""
+    chegirma narxi; bir martalik aksiya faol va bu odam aksiyada hali qo'shiq olmagan bo'lsa — shulardan eng arzoni.
+    Aksiya narxi qo'llanganda ikkinchi qiymat aksiya ({"id", "name", "price", "until", "mode", "bonus", "regular"}),
+    aks holda None. 1+1 aksiyada har bir pullik qo'shiq aksiyaga kiradi (bonus beriladi): narx — eng arzoni, aksiya doim
+    qaytadi (chegirma yoki sayt egasi narxi arzonroq bo'lsa ham)."""
     price = settings.song_price
     if settings.song_site_price > 0:
         has_site = await s.scalar(select(func.count()).select_from(Site).where(Site.owner_id == uid, Site.status == "paid", Site.kind == "site"))
@@ -370,6 +372,8 @@ async def quote(s, uid: int, song: Song | None = None) -> tuple[int, dict | None
         if promo:
             price = min(price, promo["price"])
     sale = await sale_quote(s, uid, song)
+    if sale and sale["mode"] == "plus":
+        return min(price, sale["price"]), {**sale, "regular": regular}
     if sale and sale["price"] < price:
         return sale["price"], {**sale, "regular": regular}
     return price, None
@@ -544,25 +548,31 @@ async def previews_today(s) -> int:
 
 
 async def pay(s, song: Song, uid: int) -> bool:
-    """Balansdan to'laydi va to'liq tayyorlashni navbatga qo'yadi. Yetmasa False."""
+    """Balansdan to'laydi va to'liq tayyorlashni navbatga qo'yadi. Yetmasa False.
+    Bir odamning to'lovlari navbat bilan (foydalanuvchi qatori tranzaksiya oxirigacha qulflanadi): bir vaqtda ikki qo'shiq
+    to'lansa ham bir martalik aksiya bittasiga, bitta bepul qo'shiq (kredit) bittasiga ishlatiladi; bitta qo'shiq bir
+    vaqtda ikki marta to'lansa (ikki bosish, ilova va Click birga) — pul ham, 1+1 bonusi ham bir marta.
+    1+1 aksiyada pullik qo'shiqqa bonus shu tranzaksiyada beriladi (bot xabari — commit dan keyin, pricing.bonus_notice)."""
     if song.paid:
         return True
+    await billing.lock_user(s, uid)
+    if await s.scalar(select(Song.paid).where(Song.id == song.id)):  # qulfni kutgan paytda boshqa so'rov to'lab bo'ldi
+        await s.refresh(song)
+        return True
     from .pricing import use_credit
-    if await use_credit(s, uid, song):  # paketdagi qo'shiq — pul yechilmaydi
+    if await use_credit(s, uid, song):  # paketdagi yoki aksiyada berilgan bepul qo'shiq — pul yechilmaydi, bonus berilmaydi
         song.paid, song.price, song.status, song.error, song.updated_at = True, 0, "paid_queued", "", utcnow()
         return True
     price, sale = await quote(s, uid, song)
-    if sale:
-        # aksiya — bir kishiga bitta: ikki qo'shiq bir vaqtda to'lansa ham ikkinchisi qulfdan keyin oddiy narxni ko'radi
-        await billing.lock_user(s, uid)
-        price, sale = await quote(s, uid, song)
     if not await billing.spend(s, uid, price, "song", f"song:{song.id}"):
         return False
-    from .pricing import EV_BUY, log_event, log_sale, promo_of
+    from .pricing import EV_BUY, grant_bonus, log_event, log_sale, promo_of
     promo = promo_of(song)
     if sale:
-        await log_sale(s, uid, sale, song, price)  # aksiya narxida sotib oldi — shu aksiyada boshqa qo'shiq oddiy narxda
-    elif promo and price == promo["price"]:
+        await log_sale(s, uid, sale, song, price)  # bir martalikda — shu aksiyada boshqa qo'shiq oddiy narxda
+        if sale["mode"] == "plus":
+            await grant_bonus(s, uid, sale, song)  # 1+1: keyingi qo'shiq bepul
+    if promo and price == promo["price"] and (not sale or price < sale["price"]):
         await log_event(uid, EV_BUY, song.id, s=s)  # chegirmada sotib oldi (kunlik hisobot uchun)
     song.paid, song.price, song.status, song.error, song.updated_at = True, price, "paid_queued", "", utcnow()
     return True

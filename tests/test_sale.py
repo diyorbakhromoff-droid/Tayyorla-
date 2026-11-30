@@ -1,5 +1,8 @@
-"""Aksiya («Barakali juma»): admin sozlamasi, bir kishiga bitta qo'shiq aksiya narxida, tugagach oddiy narx,
+"""Aksiya. Bir martalik («Barakali juma»): admin sozlamasi, bir kishiga bitta qo'shiq aksiya narxida, tugagach oddiy narx,
 pul kechikib tushganda 2 soatlik imkoniyat, aksiya paytida chegirma xabarlari to'xtashi, ilova uchun meta va e'lon matni.
+1+1 («Super chegirma»): har bir pullik qo'shiq aksiya narxida va +1 bepul qo'shiq (bot xabari bir marta), bepul qo'shiq
+bilan olingan qo'shiqqa bonus yo'q, keyingi pullik qo'shiqqa yana bonus, bir qo'shiqni ikki marta to'lash, chek/Click orqali
+to'lov, 2 soatlik imkoniyat, «Super chegirma (3 kun)» qiymatlari, e'lon matni va hisob.
 
 Ishga tushirish: python -m tests.test_sale
 """
@@ -21,9 +24,9 @@ os.environ["BASE_URL"] = "https://tayyorla.test"
 from fastapi import HTTPException  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
-from app import admin, pricing, songapi, songflow, songs, store  # noqa: E402
+from app import admin, msgstats, pricing, songapi, songflow, songs, store, videobot  # noqa: E402
 from app.billing import credit  # noqa: E402
-from app.db import Event, Payment, Session, Song, User, init_db, utcnow  # noqa: E402
+from app.db import BalanceTx, Event, Payment, Session, Song, User, init_db, utcnow  # noqa: E402
 
 LYR = "[Naqorat]\nOnajonim, nurim\nSen borsan dunyom\nOnajonim, quyoshim\nSen borsan bahorim"
 TZ = timezone(timedelta(hours=5))
@@ -89,10 +92,19 @@ async def put_sale(**kw):
     await store.put(pricing.KEY, cfg)
 
 
+ZERO = {"buyers": 0, "songs": 0, "revenue": 0, "bonus_given": 0, "bonus_used": 0}
+
+
 async def main():
     await init_db()
     cfg = await pricing.config()
-    assert cfg["sale"] == {"on": False, "id": "", "name": "Barakali juma", "price": 19000, "until": None, "since": None}
+    assert cfg["sale"] == {"on": False, "id": "", "name": "Barakali juma", "price": 19000, "until": None, "since": None,
+                           "mode": "once", "bonus": 1}
+    # avval saqlangan («Barakali juma» davridagi, turi yozilmagan) aksiya — bir martalik bo'lib o'qiladi
+    old = {"on": True, "id": "fri0", "name": "Barakali juma", "price": 19000, "until": "2026-11-27T18:59:00", "since": "2026-11-27T05:00:00"}
+    await store.put(pricing.KEY, {**cfg, "sale": old})
+    assert (await pricing.config())["sale"] == {**old, "mode": "once", "bonus": 1}
+    await store.put(pricing.KEY, cfg)
     assert pricing.default_until(datetime(2026, 11, 27, 6, 0)) == datetime(2026, 11, 27, 18, 59), "bugun 23:59 Toshkent"
 
     # --- aksiya yoqilmaguncha hech narsa o'zgarmaydi
@@ -119,7 +131,7 @@ async def main():
     sid1 = sale["id"]
     assert sale["on"] and sid1 and sid1 != "hack" and sale["name"] == "Barakali juma" and sale["price"] == 19000
     assert sale["until"] == soon.replace(second=0, microsecond=0).isoformat(timespec="seconds") and sale["since"]
-    assert out["sale_active"] and out["sale_stats"] == {"buyers": 0, "revenue": 0}
+    assert out["sale_active"] and out["sale_stats"] == ZERO and sale["mode"] == "once"
     out = await admin.pricing_save({"prices": {"song": 69000}, "sale": {**sale, "price": 19000}}, uid=999)
     assert out["sale"]["id"] == sid1, "faol aksiyani tahrirlash — o'sha aksiya"
     out = await admin.pricing_save({"prices": {"song": 69000}}, uid=999)
@@ -133,6 +145,7 @@ async def main():
     # --- meta: aksiya narxi, nomi, oddiy narx va tugash vaqti
     meta = await songapi.songs_meta(x_init_data=sign(1))
     assert meta["price"] == 19000 and meta["sale"]["name"] == "Barakali juma" and meta["sale"]["price"] == 19000
+    assert meta["sale"]["mode"] == "once" and meta["gift"] is False
     assert meta["sale"]["regular"] == 69000 and meta["sale"]["until"].startswith(sale["until"]) and meta["sale"]["until"].endswith("+00:00")
 
     # --- bir kishiga bitta: birinchi qo'shiq 19 000, ikkinchisi oddiy narxda
@@ -176,7 +189,9 @@ async def main():
     assert bc.meta == {"kind": "single", "disc": False, "sale": True, "at": "sample"}
 
     st = await pricing.sale_stats((await pricing.config())["sale"])
-    assert st == {"buyers": 1, "revenue": 19000}
+    assert st == {**ZERO, "buyers": 1, "songs": 1, "revenue": 19000}
+    async with Session() as s:  # bir martalikda bonus yo'q
+        assert not (await s.execute(select(Event).where(Event.kind == pricing.EV_BONUS))).scalars().all()
 
     # --- e'lon: faqat faol aksiya uchun; matn, tugma va segment tayyor
     ann = await admin.sale_announce(uid=999)
@@ -253,8 +268,268 @@ async def main():
         raise AssertionError("o'chiq aksiyaga e'lon tayyorlanmaydi")
     except HTTPException as e:
         assert e.status_code == 400
+    await plus_mode()
     store.forget()
     print("✅ Aksiya tekshiruvi o'tdi")
+
+
+class FailBot:
+    async def send_message(self, chat, text, **kw):
+        raise RuntimeError("Telegram ishlamayapti")
+
+
+async def credits_of(uid) -> int:
+    async with Session() as s:
+        return (await s.get(User, uid)).song_credits
+
+
+async def balance_of(uid) -> int:
+    async with Session() as s:
+        return (await s.get(User, uid)).balance
+
+
+async def bonus_events(uid=None):
+    async with Session() as s:
+        q = select(Event).where(Event.kind == pricing.EV_BONUS)
+        return (await s.execute(q.where(Event.user_id == uid) if uid else q)).scalars().all()
+
+
+async def plus_mode():
+    """1+1 («Super chegirma»): har bir pullik qo'shiq aksiya narxida va +1 bepul qo'shiq."""
+    # --- «Super chegirma (3 kun)» qiymatlari: bugungi sanaga 3 kun, o'sha kunning 23:59 i (Toshkent)
+    p = pricing.sale_preset(datetime(2026, 11, 30, 10, 0))  # Toshkent 15:00
+    assert p == {"name": "Super chegirma", "mode": "plus", "price": 39000, "bonus": 1, "days": 3, "until": "2026-12-03T18:59:00"}, p
+    assert pricing.sale_preset(datetime(2026, 11, 30, 19, 30))["until"] == "2026-12-04T18:59:00", "Toshkentda 1-dekabr 00:30 → 4-dekabr"
+    got = await admin.pricing_get(uid=999)
+    assert got["sale_preset"]["name"] == "Super chegirma" and got["sale_preset"]["mode"] == "plus" and got["sale_preset"]["price"] == 39000
+
+    # --- tekshiruv: narx oddiy narxdan oshmasin, bepul qo'shiqlar 1–5, noma'lum tur — bir martalik
+    soon = local(utcnow() + timedelta(days=3))
+    for bad in ({"price": 70000}, {"bonus": 0}, {"bonus": 6}):
+        try:
+            await admin.pricing_save({"sale": {"on": True, "name": "Super chegirma", "mode": "plus", "price": 39000, "bonus": 1, "until": soon, **bad}}, uid=999)
+            raise AssertionError(f"qabul qilinmasligi kerak edi: {bad}")
+        except HTTPException as e:
+            assert e.status_code == 400, bad
+    assert pricing.clean({"sale": {"on": True, "id": "x", "mode": "plus", "price": 69000, "until": soon}})["sale"]["price"] == 69000, \
+        "1+1 da oddiy narx ham mumkin (foydasi — bepul qo'shiqda)"
+    assert pricing.clean({"sale": {"mode": "boshqa"}})["sale"]["mode"] == "once"
+
+    # --- aksiya paytida avtomatik chegirma xabarlari to'xtaydi (1+1 da ham), tugagach davom etadi
+    during, after = datetime(2026, 11, 18, 7, 0), datetime(2026, 11, 18, 9, 0)
+    await put_sale(on=True, id="sup0", mode="plus", bonus=1, price=39000, until=datetime(2026, 11, 18, 8, 0), since=datetime(2026, 11, 18, 3, 0))
+    await mk_song(30, 300, preview_at=datetime(2026, 11, 18, 6, 0))
+    await mk_song(31, 310, preview_at=datetime(2026, 11, 9, 6, 0))
+    await pricing.backfill_set(True, 50)
+    bot = Bot()
+    assert await pricing.offer_due(bot, during) == 0 and await pricing.backfill_due(bot, during) == 0 and not bot.msgs
+    assert await pricing.offer_due(bot, after) == 1 and await pricing.backfill_due(bot, after) == 1
+    assert sorted(c for c, *_ in bot.msgs) == [30, 31]
+    await pricing.backfill_set(False, 50)
+
+    # --- yoqish (admin «Super chegirma» ni saqlaydi): yangi aksiya
+    out = await admin.pricing_save({"sale": {"on": True, "name": "Super chegirma", "mode": "plus", "price": 39000, "bonus": 1, "until": soon}}, uid=999)
+    sale = out["sale"]
+    sid = sale["id"]
+    assert out["sale_active"] and sale["mode"] == "plus" and sale["bonus"] == 1 and sid not in ("sup0", "fri2") and out["sale_stats"] == ZERO
+
+    # --- narx: har bir xaridda 39 000 (bir kishiga cheklov yo'q), aksiyada qo'shiq olganlarga ham
+    bot = Bot()
+    videobot.BOT = bot
+    await mk_song(40, 400, balance=200000)
+    for sid_ in (401, 402, 403, 404):
+        await mk_song(40, sid_)
+    assert await price(40) == 39000 and await price(40, 400) == 39000
+    assert await price(1) == 39000, "bir martalik aksiyada qo'shiq olgan odamga ham 1+1 narxi"
+    meta = await songapi.songs_meta(x_init_data=sign(40))
+    assert meta["price"] == 39000 and meta["credits"] == 0 and meta["gift"] is False
+    assert {k: meta["sale"][k] for k in ("name", "price", "regular", "mode", "bonus")} == \
+        {"name": "Super chegirma", "price": 39000, "regular": 69000, "mode": "plus", "bonus": 1}
+
+    # --- 1-qo'shiq: 39 000 va +1 bepul qo'shiq (kredit, balans jurnali, hodisa) va botga bitta xabar
+    r = await songapi.song_pay(400, x_init_data=sign(40))
+    assert r["paid"] and r["price"] == 39000 and r["bonus"] == 1
+    assert await credits_of(40) == 1 and await balance_of(40) == 200000 - 39000
+    ev = await bonus_events(40)
+    assert len(ev) == 1 and ev[0].ref == f"sale:{sid}" and ev[0].num == 1 and ev[0].meta == {"song": 400}
+    assert [(e.num, e.meta) for e in await sale_events(40)] == [(39000, {"song": 400})]
+    async with Session() as s:
+        tx = (await s.execute(select(BalanceTx).where(BalanceTx.user_id == 40, BalanceTx.kind == pricing.TX_BONUS))).scalars().all()
+    assert [(t.amount, t.ref) for t in tx] == [(0, "song:400")]
+    assert len(bot.msgs) == 1
+    chat, text, kb = bot.msgs[0]
+    assert chat == 40 and text == "🎁 Super chegirma: sizga 1 ta bepul qo‘shiq qo‘shildi! Keyingi qo‘shig‘ingiz bepul — hoziroq tayyorlang.", text
+    btn = kb.inline_keyboard[0][0]
+    assert btn.text == "🎵 Qo‘shiq tayyorlash" and btn.web_app.url == "https://tayyorla.test/app?song=new"
+    print(text)
+    # bepul qo'shig'i bor odamga ham aksiya ko'rinadi (bir martalikdagidan farqli), kreditlar «bepul qo'shiq»
+    meta = await songapi.songs_meta(x_init_data=sign(40))
+    assert meta["credits"] == 1 and meta["gift"] is True and meta["sale"] and meta["sale"]["mode"] == "plus"
+
+    # --- 2-qo'shiq bepul qo'shiq bilan: pul yechilmaydi, bonus berilmaydi, xabar ketmaydi
+    r = await songapi.song_pay(401, x_init_data=sign(40))
+    assert r["paid"] and r["price"] == 0 and "bonus" not in r
+    assert await credits_of(40) == 0 and await balance_of(40) == 200000 - 39000 and len(await bonus_events(40)) == 1 and len(bot.msgs) == 1
+
+    # --- 3-qo'shiq yana pullik — yana bonus; to'langan qo'shiqni qayta to'lash — hech narsa o'zgarmaydi
+    r = await songapi.song_pay(402, x_init_data=sign(40))
+    assert r["price"] == 39000 and r["bonus"] == 1 and await credits_of(40) == 1 and len(bot.msgs) == 2
+    r = await songapi.song_pay(402, x_init_data=sign(40))
+    assert "bonus" not in r and await credits_of(40) == 1 and await balance_of(40) == 200000 - 2 * 39000 and len(bot.msgs) == 2
+    assert await pay(40, 403) == 0 and await credits_of(40) == 0  # 4-qo'shiq — bepul
+
+    # --- bir qo'shiq bir vaqtda ikki marta to'lansa (birinchisi hali to'lanmagan qo'shiqni o'qib bo'lgan): pul va bonus bir marta
+    async with Session() as s1:
+        stale = await s1.get(Song, 404)
+        assert not stale.paid
+        assert await pay(40, 404) == 39000 and await credits_of(40) == 1
+        assert await songs.pay(s1, stale, 40) and stale.paid and stale.price == 39000
+        await s1.commit()
+        assert not pricing.take_bonus(s1)
+    assert await balance_of(40) == 200000 - 3 * 39000 and await credits_of(40) == 1 and len(await bonus_events(40)) == 3
+
+    # --- bir vaqtda ikki qo'shiq (bir sessiyada, bitta bepul qo'shiq bilan): bittasi bepul, ikkinchisi pullik va bonus
+    await mk_song(44, 440, balance=100000, credits=1)
+    await mk_song(44, 441)
+    async with Session() as s:
+        a, b = await s.get(Song, 440), await s.get(Song, 441)
+        assert await songs.pay(s, a, 44) and await songs.pay(s, b, 44)
+        await s.commit()
+        assert (a.price, b.price) == (0, 39000) and len(pricing.take_bonus(s)) == 1
+    assert await credits_of(44) == 1 and await balance_of(44) == 100000 - 39000
+
+    # --- chek/Click orqali to'lov (money.after_topup): qo'shiq 39 000 ga olinadi, bonus va botga bitta xabar
+    from app.bot.money import after_topup
+    await mk_song(41, 410)
+    async with Session() as s:
+        p = Payment(user_id=41, amount=39000, status="approved", song_id=410, purpose="song", created_at=utcnow())
+        s.add(p)
+        await s.commit()
+        await credit(s, 41, 39000, "topup", f"pay:{p.id}")
+        await s.commit()
+        user = await s.get(User, 41)
+    tb = Bot()
+    await after_topup(tb, p, user)
+    assert await credits_of(41) == 1 and await balance_of(41) == 0
+    assert [c for c, *_ in tb.msgs] == [41, 41] and "bepul qo‘shiq qo‘shildi" in tb.msgs[1][1], tb.msgs
+    await after_topup(tb, p, user)  # qayta chaqirilsa (takroriy xabar) — qo'shiq to'langan, bonus va xabar qayta yo'q
+    assert await credits_of(41) == 1 and len(await bonus_events(41)) == 1 and sum("bepul" in t for _, t, _ in tb.msgs) == 1
+
+    # --- paketi bor odam: avval paketdan (bonus yo'q)
+    await mk_song(42, 420, balance=50000, credits=2)
+    assert await pay(42, 420) == 0 and not await bonus_events(42) and await credits_of(42) == 1
+
+    # --- bot xabari yuborilmasa ham to'lov buziladi emas (xato chiqarmaydi)
+    await mk_song(45, 450, balance=39000)
+    videobot.BOT = FailBot()
+    r = await songapi.song_pay(450, x_init_data=sign(45))
+    assert r["paid"] and r["bonus"] == 1 and await credits_of(45) == 1
+    assert await pricing.bonus_notice(None, [{"uid": 45, "n": 1, "name": "X"}]) == 0
+    videobot.BOT = bot
+
+    # --- hisob: kishilar, pullik qo'shiqlar, tushum, berilgan va ishlatilgan bepul qo'shiqlar
+    st = (await admin.pricing_get(uid=999))["sale_stats"]
+    # 40: 400, 402, 404 (pullik) + 401, 403 (bepul); 44: 441 (pullik; 440 — paketdagi kredit, bonusdan oldin); 41: 410; 45: 450; 1: —
+    assert st == {"buyers": 4, "songs": 6, "revenue": 6 * 39000, "bonus_given": 6, "bonus_used": 2}, st
+    assert pricing._bonus_used([(7, 1, datetime(2026, 1, 1, 10)), (7, 1, datetime(2026, 1, 3))],
+                               [(7, datetime(2026, 1, 1, 9)), (7, datetime(2026, 1, 2)), (7, datetime(2026, 1, 2, 1)), (7, datetime(2026, 1, 4))]) == 2, \
+        "bonusdan oldingi va bonus tugagandan keyingi (paketdagi) kreditlar sanalmaydi"
+    ev = (await bonus_events(40))[0]
+    assert msgstats.event_detail(ev.kind, ev.ref, ev.num, ev.meta, {}) == "qo'shiq #400 uchun · +1 ta bepul qo'shiq"
+
+    # --- e'lon: 1+1 matni
+    ann = await admin.sale_announce(uid=999)
+    assert ann["button"] == "song" and "Super chegirma!" in ann["text"] and "yana bitta qo‘shiq sovg‘a" in ann["text"]
+    fixed = {**await pricing.config(), "sale": {**sale, "until": "2026-12-03T18:59:00"}}
+    text = pricing.sale_announcement(fixed, datetime(2026, 11, 30, 9, 0))
+    print(text)
+    assert text == ("🎉 Super chegirma!\n\n"
+                    "Yaqinlaringizga ularning ismi va sizning tilaklaringiz bilan yozilgan shaxsiy qo‘shiq sovg‘a qiling.\n"
+                    "Qo‘shiq narxi 69 000 so‘m emas — atigi 39 000 so‘m. Har bir qo‘shiqqa yana bitta qo‘shiq sovg‘a — ikkinchisi bepul!\n\n"
+                    "⏳ 3 kun, 3-dekabr 23:59 gacha. Yangi foydalanuvchilarga ham amal qiladi.\n\n"
+                    "👇 Pastdagi tugmani bosing va qo‘shiqni hoziroq tayyorlang."), text
+    assert all(sum(ch in "🎉⏳👇" for ch in line) <= 1 for line in text.splitlines())
+    assert "Faqat bugun 23:59 gacha" in pricing.sale_announcement(fixed, datetime(2026, 12, 3, 9, 0))
+    assert "Ertaga 23:59 gacha" in pricing.sale_announcement(fixed, datetime(2026, 12, 2, 9, 0))
+    assert "yana 2 ta qo‘shiq sovg‘a" in pricing.sale_announcement({**fixed, "sale": {**fixed["sale"], "bonus": 2}}, datetime(2026, 11, 30, 9, 0))
+
+    # --- /start: salomlashuvdan keyin 1+1 e'loni «Qo'shiq tayyorlash» tugmasi bilan; bir kishiga bir aksiyada bir marta
+    from types import SimpleNamespace
+
+    from app.bot import handlers
+
+    class StartMsg:
+        def __init__(self, uid, log):
+            self.from_user = SimpleNamespace(id=uid, first_name="Ali", username="", language_code="uz")
+            self.log, self.bot = log, SimpleNamespace(send_message=self.send)
+
+        async def answer(self, text, **kw):
+            self.log.append(("answer", self.from_user.id, text))
+
+        async def answer_media_group(self, media):
+            self.log.append(("album", self.from_user.id, ""))
+            return []
+
+        async def send(self, chat, text, **kw):
+            self.log.append(("bot", chat, text, kw.get("reply_markup")))
+
+    class State:
+        async def clear(self):
+            pass
+
+    log = []
+    await handlers.start(StartMsg(60, log), State(), SimpleNamespace(args="src_insta"))  # yangi foydalanuvchi, manba bilan
+    assert [x[0] for x in log] == ["album", "answer", "bot"], log
+    until = pricing._when(sale["until"])
+    assert log[2][1] == 60 and log[2][2] == (
+        "🎁 <b>1 ta qo‘shiq puliga 2 ta qo‘shiq!</b>\n\n«Super chegirma»: qo‘shiqni <b>39 000 so‘m</b>ga oling (odatda <s>69 000 so‘m</s>) — "
+        "2-qo‘shiq bepul. Har bir sotib olingan qo‘shiqqa yana bittasi sovg‘a.\n\n"
+        f"⏳ {pricing._until_text(until, utcnow())} gacha."), log[2][2]
+    print(log[2][2])
+    assert log[2][3].inline_keyboard[0][0].web_app.url == "https://tayyorla.test/app?song=new"
+    async with Session() as s:
+        assert (await s.get(User, 60)).ref == "src_insta", "manba avvalgidek yoziladi"
+    await handlers.start(StartMsg(60, log), State(), SimpleNamespace(args=""))
+    assert [x[0] for x in log[3:]] == ["answer"], "qayta /start — e'lon takrorlanmaydi"
+    await handlers.start(StartMsg(40, log), State(), None)  # qaytgan foydalanuvchi — bir marta
+    await handlers.start(StartMsg(40, log), State(), None)
+    assert sum(1 for x in log if x[0] == "bot" and x[1] == 40) == 1
+    assert not await pricing.start_notice(FailBot(), 61) and not await pricing.start_notice(None, 62)
+    async with Session() as s:
+        assert {e.user_id for e in (await s.execute(select(Event).where(Event.kind == pricing.EV_START))).scalars()} == {60, 40, 61}
+
+    # --- faol aksiyaning turi o'zgarsa — yangi aksiya (yangi id, hisob yangidan)
+    out = await admin.pricing_save({"sale": {**sale, "mode": "once"}}, uid=999)
+    assert out["sale"]["id"] != sid and out["sale"]["mode"] == "once" and out["sale_stats"] == ZERO
+    assert await credits_of(40) == 1, "berilgan bepul qo'shiqlar qoladi"
+    log = []
+    await handlers.start(StartMsg(63, log), State(), None)
+    assert [x[0] for x in log] == ["album", "answer"], "bir martalik aksiyada /start o'zgarmaydi"
+    out = await admin.pricing_save({"sale": {**out["sale"], "on": False}}, uid=999)
+    assert not out["sale_active"] and await price(40) == 69000 and await credits_of(40) == 1
+
+    # --- 1+1 tugadi: aksiya davomida ochilgan to'lovning puli 2 soat ichida tushsa — aksiya narxi va bonus
+    end = utcnow().replace(microsecond=0) - timedelta(minutes=30)
+    await put_sale(on=True, id="sup2", mode="plus", bonus=1, price=39000, until=end, since=end - timedelta(days=3))
+    await mk_song(43, 430)
+    await mk_song(43, 431)
+    async with Session() as s:
+        p = Payment(user_id=43, amount=39000, status="approved", song_id=430, purpose="song", created_at=end - timedelta(minutes=10))
+        s.add(p)
+        await s.commit()
+        await credit(s, 43, 39000, "topup", f"pay:{p.id}")
+        await s.commit()
+        user = await s.get(User, 43)
+    assert await price(43, 430) == 39000 and await price(43, 431) == 69000 and await price(43) == 69000
+    meta = await songapi.songs_meta(x_init_data=sign(43))
+    assert meta["sale"] is None and meta["price"] == 69000
+    tb = Bot()
+    await after_topup(tb, p, user)
+    async with Session() as s:
+        assert (await s.get(Song, 430)).price == 39000
+    assert await credits_of(43) == 1 and [e.ref for e in await bonus_events(43)] == ["sale:sup2"] and len(tb.msgs) == 2
+    await put_sale(on=False)
+    videobot.BOT = None
 
 
 asyncio.run(main())

@@ -82,13 +82,17 @@ async def songs_meta(x_init_data: str = Header("")):
         price, sale = await songs.quote(s, uid)
         left = await songs.free_previews_left(s, uid)
         user = await s.get(User, uid)
+        credits = user.song_credits if user else 0
+        # kreditlar orasida aksiyada berilgan bepul qo'shiq bor — ilovada «Sizda N ta bepul qo'shiq bor»
+        gift = bool(credits and (sale and sale["mode"] == "plus" or await pricing.bonus_got(s, uid)))
     cfg = await pricing.config()
     sub = bool(settings.song_preview_sub and settings.channel_username)
     per_user, _ = await songs.limits()
-    # aksiya — faqat shu odamga amal qilsa (aksiyada hali qo'shiq olmagan): ilovada banner, narx kartasi va vaqt sanog'i
-    sale_out = {k: sale[k] for k in ("name", "price", "regular", "until")} if sale else None
+    # aksiya — faqat shu odamga amal qilsa (bir martalikda: aksiyada hali qo'shiq olmagan; 1+1 da: hammaga): ilovada banner,
+    # narx kartasi va vaqt sanog'i. mode: once | plus, bonus — 1+1 da har bir sotib olingan qo'shiqqa nechta bepul qo'shiq
+    sale_out = {k: sale[k] for k in ("name", "price", "regular", "until", "mode", "bonus")} if sale else None
     return {**songs.meta(), "on": settings.songs_on, "price": price, "sale": sale_out, "free_previews": left, "free_per_day": per_user,
-            "balance": user.balance if user else 0, "credits": user.song_credits if user else 0,
+            "balance": user.balance if user else 0, "credits": credits, "gift": gift,
             "packs": pricing.packs_public(cfg),
             "preview_sub": sub, "channel": settings.channel_link if sub else ""}
 
@@ -294,7 +298,12 @@ async def song_pay(song_id: int, x_init_data: str = Header("")):
                 raise HTTPException(402, {"code": "paywall", "need": price, "balance": user.balance if user else 0, "topups": settings.topups})
             await s.commit()
         out = song_out(song)
+        bonus = pricing.take_bonus(s)
     songs.wake()
+    if bonus:  # 1+1: ilova xabar ko'rsatadi, botga «bepul qo'shiq qo'shildi» xabari (xato bo'lsa ham to'lov javobi qaytadi)
+        from . import videobot
+        out["bonus"] = sum(x["n"] for x in bonus)
+        await pricing.bonus_notice(videobot.BOT, bonus)
     return out
 
 

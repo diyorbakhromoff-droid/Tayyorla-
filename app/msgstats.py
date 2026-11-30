@@ -271,6 +271,7 @@ EVENT_LABELS = {
     "pay_card": "Karta raqami ko'rsatildi", "pay_badrcpt": "Chek qabul qilinmadi", "pay_receipt": "Chek yubordi",
     "pay_success": "Pul tushdi", "pay_reject": "Chek rad etildi", "pay_ask": "«Nega to'lamadingiz» savoli yuborildi",
     "pay_why": "«Nega to'lamadingiz»ga javob berdi", "promo_buy": "Chegirmada sotib oldi", "sale_buy": "Aksiya narxida sotib oldi",
+    "sale_bonus": "Aksiyada bepul qo'shiq oldi (1+1)", "sale_start": "/start da 1+1 aksiya e'loni yuborildi",
     track.CLICK: "Xabardagi tugmani bosdi",
     track.BLOCK: "Botni blokladi", track.UNBLOCK: "Blokdan chiqardi",
 }
@@ -301,6 +302,8 @@ def event_detail(kind: str, ref: str, num, meta: dict | None, ncfg: dict) -> str
                   "chegirmada" if meta.get("disc") else "", "aksiya narxida" if meta.get("sale") else ""]
     if kind == "sale_buy":
         parts += [f"qo'shiq #{meta['song']}" if meta.get("song") else "", _money(num) if num else ""]
+    if kind == "sale_bonus":
+        parts += [f"qo'shiq #{meta['song']} uchun" if meta.get("song") else "", f"+{num} ta bepul qo'shiq" if num else ""]
     if kind in ("sample_ready", "song_delivered") and num:
         parts.append(f"kutish {num} s")
     if kind == "sample_played" and num:

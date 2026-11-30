@@ -6,7 +6,11 @@
   keyingi qo'shiqlar shu kreditdan to'lanadi (pul yechilmaydi). Muddatsiz.
 - Chegirma: namuna olib, sotib olmagan qo'shiqqa `delay` soatdan keyin bir marta beriladi,
   `hours` soat amal qiladi (bot xabari + ilovada vaqt sanog'i). Faqat bitta qo'shiq xaridiga.
-- Aksiya (masalan «Barakali juma»): admin yoqadi, tugash vaqtigacha har bir odamga BITTA qo'shiq aksiya narxida.
+- Aksiya: admin yoqadi, tugash vaqtigacha amal qiladi. Ikki turi bor:
+  · once — bir martalik chegirma («Barakali juma»): har bir odamga BITTA qo'shiq aksiya narxida;
+  · plus — 1+1 («Super chegirma»): aksiya narxi har bir pullik qo'shiqqa, har bir sotib olingan qo'shiqqa `bonus` ta
+    bepul qo'shiq (User.song_credits — paket krediti bilan bir xil yo'l). Bepul qo'shiq bilan olingan qo'shiqqa bonus
+    berilmaydi, keyingi pullik qo'shiqqa yana beriladi. Bonuslar aksiya tugagach ham saqlanadi.
   Aksiya paytida avtomatik chegirma xabarlari (taklif, eslatma, eski namunalar) to'xtab turadi, keyin davom etadi.
 """
 
@@ -38,9 +42,18 @@ DEFAULT_PROMO = {"on": True, "price": 39000, "hours": 12, "delay": 1, "reminders
 FRESH_HOURS = 48  # shundan eski namunalarga chegirma taklif qilinmaydi (ishga tushganda eski mijozlarga yoppasiga ketmasin)
 TZ = timezone(timedelta(hours=5))
 # aksiya: id va since ni server o'zi qo'yadi (har yoqilishda yangi id — «bir kishiga bitta» keyingi aksiyada qaytadan boshlanadi)
-DEFAULT_SALE = {"on": False, "id": "", "name": "Barakali juma", "price": 19000, "until": None, "since": None}
+# mode: once — bir martalik chegirma, plus — 1+1 (har bir sotib olingan qo'shiqqa bonus ta bepul). Turi yozilmagan
+# (avvalgi) aksiya — once
+DEFAULT_SALE = {"on": False, "id": "", "name": "Barakali juma", "price": 19000, "until": None, "since": None, "mode": "once", "bonus": 1}
+SALE_MODES = ("once", "plus")
 EV_SALE = "sale_buy"             # aksiya narxida sotib oldi: ref = sale:<id>, num = narx, meta = {"song": id}
+EV_BONUS = "sale_bonus"          # 1+1: bepul qo'shiq berildi: ref = sale:<id>, num = nechta, meta = {"song": to'langan qo'shiq}
+EV_START = "sale_start"          # 1+1: /start da aksiya e'loni ko'rsatildi (bir kishiga bir aksiyada bir marta): ref = sale:<id>
+TX_BONUS = "song_bonus"          # balans jurnalida (BalanceTx, amount = 0, ref = song:<to'langan qo'shiq>)
+BONUS_INFO = "sale_bonus"        # pay() sessiyaning s.info siga yozadi — commit dan keyin bot xabari uchun (bonus_notice)
 SALE_GRACE = timedelta(hours=2)  # aksiya tugaguncha ochilgan to'lovning puli kechikib tushsa ham — shuncha vaqt aksiya narxi
+# «Super chegirma (3 kun)» tugmasi formani shu qiymatlar bilan to'ldiradi (saqlashni admin o'zi bosadi)
+SUPER_PRESET = {"name": "Super chegirma", "mode": "plus", "price": 39000, "bonus": 1, "days": 3}
 
 
 class PriceError(ValueError):
@@ -117,9 +130,12 @@ def _clean_sale(raw, song_price: int) -> dict:
     sale = {"on": bool(sr["on"]), "id": str(sr["id"] or "")[:16],
             "name": " ".join(str(sr["name"] or "").split())[:40] or DEFAULT_SALE["name"],
             "price": _int(sr["price"], 1000, 10_000_000, "Aksiya narxi"),
-            "until": _iso(_when(sr["until"])), "since": _iso(_when(sr["since"]))}
+            "until": _iso(_when(sr["until"])), "since": _iso(_when(sr["since"])),
+            "mode": sr["mode"] if sr["mode"] in SALE_MODES else "once",
+            "bonus": _int(1 if sr["bonus"] in (None, "") else sr["bonus"], 1, 5, "Bepul qo'shiqlar soni")}
     if sale["on"]:
-        if sale["price"] >= song_price:
+        # 1+1 da narx oddiy narxga teng bo'lishi ham mumkin (foydasi — bepul qo'shiqda), bir martalikda — arzonroq bo'lsin
+        if sale["price"] > song_price or (sale["mode"] == "once" and sale["price"] == song_price):
             raise PriceError("Aksiya narxi qo'shiqning oddiy narxidan kichik bo'lishi kerak")
         if not sale["until"]:
             raise PriceError("Aksiya tugash vaqtini kiriting")
@@ -169,16 +185,28 @@ def default_until(now: datetime) -> datetime:
     return loc.astimezone(timezone.utc).replace(tzinfo=None)
 
 
+def sale_preset(now: datetime) -> dict:
+    """«Super chegirma (3 kun)» tugmasi uchun qiymatlar: 1+1, 39 000, har bir qo'shiqqa 1 ta bepul. Tugashi — Toshkent
+    vaqti bo'yicha bugungi sanaga 3 kun qo'shib, o'sha kunning 23:59 i (yuqoriga yaxlitlanadi — kamida 72 soat;
+    masalan 30-noyabr 15:00 da bosilsa → 3-dekabr 23:59)."""
+    p = SUPER_PRESET
+    until = default_until(now) + timedelta(days=p["days"])
+    return {"name": p["name"], "mode": p["mode"], "price": p["price"], "bonus": p["bonus"], "days": p["days"], "until": _iso(until)}
+
+
 def _sale_change(old: dict, new, now: datetime) -> dict:
-    """Admin yuborgan aksiya: id va since faqat serverda. Aksiya yoqilsa (o'chiq yoki muddati o'tgan aksiya qayta yoqilsa) —
-    yangi id: shu aksiyada har kim yana bitta qo'shiqni aksiya narxida oladi. Yangi yoki o'zgargan tugash vaqti kelajakda bo'lsin."""
+    """Admin yuborgan aksiya: id va since faqat serverda. Aksiya yoqilsa (o'chiq yoki muddati o'tgan aksiya qayta yoqilsa)
+    yoki faol aksiyaning turi o'zgarsa — yangi id, ya'ni yangi aksiya: bir martalikda har kim yana bitta qo'shiqni aksiya
+    narxida oladi, hisob (sotib olganlar, bonuslar) yangidan. Yangi yoki o'zgargan tugash vaqti kelajakda bo'lsin."""
     if not isinstance(new, dict):  # aksiya yuborilmagan (eski so'rov) — avvalgisi qoladi
         return old
-    out = {**old, **{k: new[k] for k in ("on", "name", "price", "until") if k in new}, "id": old["id"], "since": old["since"]}
+    keys = ("on", "name", "price", "until", "mode", "bonus")
+    out = {**old, **{k: new[k] for k in keys if k in new}, "id": old["id"], "since": old["since"]}
     if not out.get("on"):
         return out
+    out["mode"] = out.get("mode") if out.get("mode") in SALE_MODES else "once"
     until = _when(out.get("until")) or default_until(now)
-    fresh = sale_of({"sale": old}, now) is None
+    fresh = sale_of({"sale": old}, now) is None or out["mode"] != old.get("mode", "once")
     if (fresh or until != _when(old["until"])) and until <= now:
         raise PriceError("Aksiya tugash vaqti kelajakda bo'lsin")
     out["until"] = _iso(until)
@@ -206,7 +234,7 @@ def promo_of(song: Song, now: datetime | None = None) -> dict | None:
     return {"price": song.promo_price, "until": song.promo_until.replace(tzinfo=timezone.utc).isoformat()}
 
 
-# ---------------------------------------------------------------- aksiya (bir kunlik: «Barakali juma»)
+# ---------------------------------------------------------------- aksiya: bir martalik («Barakali juma») va 1+1 («Super chegirma»)
 
 def sale_of(cfg: dict, now: datetime | None = None) -> dict | None:
     """Faol aksiya (yoqilgan va tugash vaqti kelmagan) yoki None."""
@@ -224,9 +252,10 @@ async def sale_used(s, uid: int, sale_id: str) -> bool:
 
 
 async def sale_quote(s, uid: int, song: Song | None = None, now: datetime | None = None) -> dict | None:
-    """Shu odamga amaldagi aksiya: {"id", "name", "price", "until"} yoki None. Aksiya faol bo'lsa — bu aksiyada hali
-    qo'shiq olmagan odamga. Aksiya tugagach SALE_GRACE ichida — faqat shu qo'shiq uchun aksiya davomida ochilgan to'lov
-    (Payment.song_id) bo'lsa: pul aksiya tugashidan keyin tushsa ham mijoz ko'rgan narxda sotib olinadi."""
+    """Shu odamga amaldagi aksiya: {"id", "name", "price", "until", "mode", "bonus"} yoki None. Aksiya faol bo'lsa:
+    bir martalikda — bu aksiyada hali qo'shiq olmagan odamga, 1+1 da — hammaga (har bir qo'shiqqa). Aksiya tugagach
+    SALE_GRACE ichida — faqat shu qo'shiq uchun aksiya davomida ochilgan to'lov (Payment.song_id) bo'lsa: pul aksiya
+    tugashidan keyin tushsa ham mijoz ko'rgan narxda (1+1 da — bonusi bilan) sotib olinadi."""
     sale = (await config())["sale"]
     until = _when(sale["until"])
     if not sale["on"] or not sale["id"] or not until:
@@ -240,27 +269,147 @@ async def sale_quote(s, uid: int, song: Song | None = None, now: datetime | None
                                                            Payment.created_at >= since, Payment.created_at < until).limit(1))
         if paid_for is None:
             return None
-    if await sale_used(s, uid, sale["id"]):
+    if sale["mode"] != "plus" and await sale_used(s, uid, sale["id"]):
         return None
-    return {"id": sale["id"], "name": sale["name"], "price": sale["price"], "until": until.replace(tzinfo=timezone.utc).isoformat()}
+    return {"id": sale["id"], "name": sale["name"], "price": sale["price"], "until": until.replace(tzinfo=timezone.utc).isoformat(),
+            "mode": sale["mode"], "bonus": sale["bonus"]}
+
+
+def _src(uid: int):
+    """Hodisa manbasi — odamning trafik manbasi (track.event dagi kabi), shu INSERT ning o'zida."""
+    return func.coalesce(select(User.ref).where(User.tg_id == uid).scalar_subquery(), "")
 
 
 async def log_sale(s, uid: int, sale: dict, song: Song, price: int) -> None:
-    """Aksiya narxida xarid — to'lov bilan bitta tranzaksiyada (shu hodisa «bir kishiga bitta» ni ta'minlaydi).
-    src — odamning trafik manbasi (track.event dagi kabi)."""
+    """Aksiya narxida xarid — to'lov bilan bitta tranzaksiyada (bir martalikda shu hodisa «bir kishiga bitta» ni ta'minlaydi)."""
     await s.execute(insert(Event).values(
-        user_id=uid, kind=EV_SALE, ref=f"sale:{sale['id']}", num=price, meta={"song": song.id}, created_at=utcnow(),
-        src=func.coalesce(select(User.ref).where(User.tg_id == uid).scalar_subquery(), "")))
+        user_id=uid, kind=EV_SALE, ref=f"sale:{sale['id']}", num=price, meta={"song": song.id}, created_at=utcnow(), src=_src(uid)))
+
+
+async def grant_bonus(s, uid: int, sale: dict, song: Song) -> int:
+    """1+1: pullik qo'shiq uchun bepul qo'shiq(lar) — to'lov bilan bitta tranzaksiyada: qo'shiq krediti (atomik UPDATE,
+    keyingi qo'shiq use_credit orqali bepul), balans jurnali va hodisa. Bot xabari commit dan keyin (s.info → bonus_notice):
+    tranzaksiya bekor bo'lsa xabar ham ketmaydi. Berilgan bepul qo'shiqlar soni."""
+    n = int(sale.get("bonus") or 1)
+    await s.execute(update(User).where(User.tg_id == uid).values(song_credits=User.song_credits + n)
+                    .execution_options(synchronize_session="fetch"))
+    s.add(BalanceTx(user_id=uid, amount=0, kind=TX_BONUS, ref=f"song:{song.id}"))
+    await s.execute(insert(Event).values(
+        user_id=uid, kind=EV_BONUS, ref=f"sale:{sale['id']}", num=n, meta={"song": song.id}, created_at=utcnow(), src=_src(uid)))
+    s.info.setdefault(BONUS_INFO, []).append({"uid": uid, "n": n, "name": sale["name"], "song": song.id})
+    return n
+
+
+def take_bonus(s) -> list[dict]:
+    """Shu sessiyada (commit qilingan to'lovda) berilgan bonuslar — bot xabari uchun; ro'yxat bo'shatiladi (bir marta)."""
+    return s.info.pop(BONUS_INFO, [])
+
+
+async def bonus_notice(bot, items: list[dict]) -> int:
+    """Commit dan keyin: har bir berilgan bonus uchun bitta bot xabari «🎵 Qo'shiq tayyorlash» tugmasi bilan (ilovada yangi
+    qo'shiq oynasi). Hech qachon xato chiqarmaydi — to'lov oqimi (ilova javobi, Click, chek tasdig'i) buzilmasin.
+    Yuborilgan xabarlar soni."""
+    if not bot or not items:
+        return 0
+    import html
+
+    from .i18n import tr
+    from .videobot import user_lang
+    sent = 0
+    for x in items:
+        try:
+            lang = await user_lang(x["uid"])
+            text = tr(lang, "bot.sale_bonus", name=html.escape(x["name"]), n=x["n"])
+            sent += await _send(bot, x["uid"], text, _song_button(lang)) == "sent"
+        except Exception:
+            log.exception("Aksiya bonusi xabarini yuborib bo'lmadi: %s", x.get("uid"))
+    return sent
+
+
+def _song_button(lang: str) -> InlineKeyboardMarkup | None:
+    """«🎵 Qo'shiq tayyorlash» — ilovada yangi qo'shiq oynasi. Telegram web_app faqat https manzilni qabul qiladi."""
+    if not settings.base_url.startswith("https://"):
+        return None
+    from .i18n import tr
+    from .videobot import app_url
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=tr(lang, "bot.sale_bonus_btn"), web_app=WebAppInfo(url=app_url(song="new")))]])
+
+
+async def start_notice(bot, uid: int, lang: str = "uz", now: datetime | None = None) -> bool:
+    """/start da (salomlashuv xabaridan keyin) 1+1 aksiya e'loni: «1 ta qo'shiq puliga 2 ta qo'shiq!», shu odamning narxi
+    va tugash vaqti, «🎵 Qo'shiq tayyorlash» tugmasi. Faqat 1+1 aksiya faol bo'lsa; bir kishiga bir aksiyada bir marta
+    (qaytgan foydalanuvchi har /start da qayta olmaydi, yangi foydalanuvchi — salomlashuvdan keyin). Hech qachon xato
+    chiqarmaydi — /start buzilmasin. Yuborildimi."""
+    import html
+
+    from .i18n import tr
+    from .videobot import money
+    try:
+        now = now or utcnow()
+        sale = sale_of(await config(), now)
+        if not bot or not sale or sale.get("mode") != "plus":
+            return False
+        ref = f"sale:{sale['id']}"
+        from . import songs
+        async with Session() as s:
+            if await s.scalar(select(Event.id).where(Event.user_id == uid, Event.kind == EV_START, Event.ref == ref).limit(1)):
+                return False
+            # avval yoziladi: ketma-ket ikki /start da ham bitta xabar
+            await s.execute(insert(Event).values(user_id=uid, kind=EV_START, ref=ref, created_at=utcnow(), src=_src(uid)))
+            price, q = await songs.quote(s, uid)
+            await s.commit()
+        regular, n = (q or {}).get("regular") or settings.song_price, sale.get("bonus") or 1
+        until = _when(sale["until"])
+        loc = until.replace(tzinfo=timezone.utc).astimezone(TZ)
+        when = _until_text(until, now) if lang in ("uz", "") else f"{loc:%d.%m %H:%M}"
+        was = tr(lang, "bot.sale_was", sum=money(regular)) if price < regular else ""
+        text = tr(lang, "bot.sale_start" if n == 1 else "bot.sale_start_n", name=html.escape(sale["name"]), price=money(price),
+                  was=was, when=when, n=n, k=n + 1)
+        return await _send(bot, uid, text, _song_button(lang)) == "sent"
+    except Exception:
+        log.exception("/start dagi aksiya e'lonini yuborib bo'lmadi: %s", uid)
+        return False
+
+
+async def bonus_got(s, uid: int) -> bool:
+    """Shu odam qachondir aksiyada bepul qo'shiq olganmi (ilovada kreditlar «bepul qo'shiq» deb ko'rsatiladi)."""
+    return await s.scalar(select(Event.id).where(Event.user_id == uid, Event.kind == EV_BONUS).limit(1)) is not None
+
+
+def _bonus_used(grants: list, uses: list) -> int:
+    """Berilgan bonuslardan nechtasi ishlatilgan. Kredit bitta hisobda (paket + bonus), shuning uchun qoida: kredit
+    ishlatilganda avval bonus kamayadi. Har bir odam bo'yicha vaqt tartibida: bonus (+n), kredit ishlatildi (−1)."""
+    rows = sorted([(t, 0, uid, n) for uid, n, t in grants] + [(t, 1, uid, 0) for uid, t in uses])  # bir vaqtda — avval bonus
+    pool: dict[int, int] = {}
+    used = 0
+    for _, use, uid, n in rows:
+        if not use:
+            pool[uid] = pool.get(uid, 0) + (n or 0)
+        elif pool.get(uid, 0) > 0:
+            pool[uid] -= 1
+            used += 1
+    return used
 
 
 async def sale_stats(sale: dict) -> dict:
-    """Admin uchun: shu aksiyada aksiya narxida nechta kishi sotib oldi va tushum."""
+    """Admin uchun shu aksiya bo'yicha: nechta kishi aksiya narxida sotib oldi, nechta qo'shiq, tushum; 1+1 da — nechta
+    bepul qo'shiq berildi va nechtasi ishlatildi."""
+    out = {"buyers": 0, "songs": 0, "revenue": 0, "bonus_given": 0, "bonus_used": 0}
     if not sale.get("id"):
-        return {"buyers": 0, "revenue": 0}
+        return out
+    ref = f"sale:{sale['id']}"
     async with Session() as s:
-        n, rev = (await s.execute(select(func.count(func.distinct(Event.user_id)), func.coalesce(func.sum(Event.num), 0)).where(
-            Event.kind == EV_SALE, Event.ref == f"sale:{sale['id']}"))).one()
-    return {"buyers": int(n or 0), "revenue": int(rev or 0)}
+        n, k, rev = (await s.execute(select(func.count(func.distinct(Event.user_id)), func.count(), func.coalesce(func.sum(Event.num), 0))
+                                     .where(Event.kind == EV_SALE, Event.ref == ref))).one()
+        grants = (await s.execute(select(Event.user_id, Event.num, Event.created_at).where(Event.kind == EV_BONUS, Event.ref == ref))).all()
+        uses = []
+        if grants:
+            got = select(Event.user_id).where(Event.kind == EV_BONUS, Event.ref == ref)
+            uses = (await s.execute(select(BalanceTx.user_id, BalanceTx.created_at).where(
+                BalanceTx.kind == "song_credit", BalanceTx.user_id.in_(got), BalanceTx.created_at >= min(g[2] for g in grants)))).all()
+    out.update(buyers=int(n or 0), songs=int(k or 0), revenue=int(rev or 0), bonus_given=sum(int(g[1] or 0) for g in grants),
+               bonus_used=_bonus_used(grants, uses))
+    return out
 
 
 MONTHS_UZ = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"]
@@ -273,6 +422,18 @@ def _until_text(until: datetime, now: datetime) -> str:
     return f"{day} {loc:%H:%M}"
 
 
+def _period_text(until: datetime, now: datetime) -> str:
+    """1+1 e'loni uchun muddat: «Faqat bugun 23:59 gacha», «Ertaga 23:59 gacha» yoki «3 kun, 3-dekabr 23:59 gacha»
+    (kunlar — Toshkent vaqti bo'yicha bugungi sanadan tugash sanasigacha)."""
+    loc, today = until.replace(tzinfo=timezone.utc).astimezone(TZ), now.replace(tzinfo=timezone.utc).astimezone(TZ).date()
+    days = (loc.date() - today).days
+    if days <= 0:
+        return f"Faqat bugun {loc:%H:%M} gacha"
+    if days == 1:
+        return f"Ertaga {loc:%H:%M} gacha"
+    return f"{days} kun, {loc.day}-{MONTHS_UZ[loc.month - 1]} {loc:%H:%M} gacha"
+
+
 def sale_announcement(cfg: dict, now: datetime | None = None) -> str:
     """Tarqatma uchun tayyor e'lon matni (oddiy matn — tarqatma HTML siz yuboriladi). Admin tekshirib, o'zi yuboradi."""
     from .videobot import money
@@ -280,6 +441,15 @@ def sale_announcement(cfg: dict, now: datetime | None = None) -> str:
     sale = cfg["sale"]
     name = sale["name"]
     title = name if any(w in name.lower() for w in ("chegirma", "aksiya")) else f"{name} chegirmasi"
+    if sale.get("mode") == "plus":
+        regular, n = cfg["prices"]["song"], sale.get("bonus") or 1
+        gift = "Har bir qo‘shiqqa yana bitta qo‘shiq sovg‘a — ikkinchisi bepul!" if n == 1 else f"Har bir qo‘shiqqa yana {n} ta qo‘shiq sovg‘a!"
+        price = f"Qo‘shiq narxi {money(regular)} emas — atigi {money(sale['price'])}. " if sale["price"] < regular else ""
+        return (f"🎉 {title}!\n\n"
+                f"Yaqinlaringizga ularning ismi va sizning tilaklaringiz bilan yozilgan shaxsiy qo‘shiq sovg‘a qiling.\n"
+                f"{price}{gift}\n\n"
+                f"⏳ {_period_text(_when(sale['until']) or default_until(now), now)}. Yangi foydalanuvchilarga ham amal qiladi.\n\n"
+                f"👇 Pastdagi tugmani bosing va qo‘shiqni hoziroq tayyorlang.")
     when = _until_text(_when(sale["until"]) or default_until(now), now)
     day = "Bugun" if when.startswith("bugun") else "Hozir"
     return (f"🎉 {title}!\n\n"

@@ -2006,9 +2006,11 @@ async def pricing_get(uid: int = Depends(admin_uid)):
 
 
 async def _sale_info(cfg: dict) -> dict:
-    """«Narxlar» → «Aksiya»: faolmi va shu aksiyada aksiya narxida nechta kishi sotib oldi."""
+    """«Narxlar» → «Aksiya»: faolmi, shu aksiya hisobi (sotib olganlar, qo'shiqlar, tushum, 1+1 bonuslari) va
+    «Super chegirma (3 kun)» tugmasi to'ldiradigan qiymatlar (tugash vaqti server vaqtidan hisoblanadi)."""
     from . import pricing
-    return {"sale_active": pricing.sale_of(cfg) is not None, "sale_stats": await pricing.sale_stats(cfg["sale"])}
+    return {"sale_active": pricing.sale_of(cfg) is not None, "sale_stats": await pricing.sale_stats(cfg["sale"]),
+            "sale_preset": pricing.sale_preset(utcnow())}
 
 
 @router.get("/pricing/sale/announce")

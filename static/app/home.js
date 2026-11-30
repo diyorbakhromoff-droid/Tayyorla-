@@ -46,6 +46,7 @@
           <button type="button" class="btn sm" data-person="${soon.id}">${esc(T("home.prepare"))}</button></div>` : ""}
         <p class="counter" id="statLine" ${S.stats && S.stats.created >= 10 ? "" : "hidden"}><i></i><span id="statCount">${S.stats ? esc(T("home.counter", { n: App.fmtNum(S.stats.created) })) : ""}</span></p>
       </header>
+      <div class="sec sale-slot" id="salePromo">${App.salePromoHtml ? App.salePromoHtml() : ""}</div>
 
       <section class="sec"><div class="sec-h"><h2>${esc(T("home.what"))}</h2></div>
         <div class="duo">
