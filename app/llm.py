@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import re
+from collections import deque
 from types import SimpleNamespace
 
 import aiohttp
@@ -111,19 +112,33 @@ async def generate(tier: str, system: str, prompt: str, max_tokens: int, effort:
             return await _call(provider, model, *args)
         except Exception as e:  # noqa: BLE001
             first = e
-    spare = None if explicit else await _spare(provider, tier)
+    if explicit:  # admin sinovi — zaxira ham, ogohlantirish hisobi ham yo'q
+        raise first if isinstance(first, LLMError) else LLMError(short_error(first)) from first
+    spare = await _spare(provider, tier)
     if spare:
         log.warning("%s %s javob bermadi (%s) — zaxira: %s %s", provider, model, short_error(first), *spare)
         try:
-            return await _call(*spare, *args)
+            out = await _call(*spare, *args)
         except Exception as e:  # noqa: BLE001
+            _problem(provider, model, first, rescued=False)
             raise LLMError(f"{short_error(first)}; zaxira {spare[0]}: {short_error(e)}") from e
+        _problem(provider, model, first, rescued=True)
+        return out
+    _problem(provider, model, first, rescued=False)
     if isinstance(first, LLMError):
         raise first
     raise LLMError(short_error(first)) from first
 
 
 RETRY_WAIT = 2.0
+# Asosiy xizmat javob bermagan so'rovlar (adminga ogohlantirish uchun, app/songflow.py): (vaqt UTC, xizmat, model, sabab,
+# zaxira yozib berdimi). Faqat xotirada — qayta ishga tushganda tozalanadi; oxirgi soat yetarli.
+PROBLEMS: deque = deque(maxlen=500)
+
+
+def _problem(provider: str, model: str, e: BaseException, rescued: bool) -> None:
+    from .db import utcnow
+    PROBLEMS.append((utcnow(), provider, model, short_error(e), rescued))
 _TRANSIENT = re.compile(r"gemini (408|429|5\d\d)|^empty:|^bad_json|timeout|overload|rate.?limit|internal server|connection|529|503|502|500",
                         re.I)
 

@@ -86,6 +86,41 @@ async def main() -> None:
         assert [c[0] for c in calls] == ["gemini"]
 
     assert llm.short_error(RuntimeError("x" * 40 + " key")) == "RuntimeError: … key"
+
+    # adminga ogohlantirish: yuqorida 1 tasini zaxira yozdi (503), 1 tasi qayta urinishda o'tdi (hisobga kirmaydi),
+    # 1 tasini zaxira yozdi (400), 2 tasi umuman yozilmadi; admin sinovi hisobga kirmaydi
+    from app import songflow
+    assert [p[4] for p in llm.PROBLEMS] == [True, True, False, False], list(llm.PROBLEMS)
+    h = await songflow.last_hour()
+    assert h["ai"]["n"] == 4 and h["ai"]["failed"] == 2 and h["ai"]["rescued"] == 2, h["ai"]
+    assert h["ai"]["who"] == "gemini (gemini-3.8-flash)" and h["ai"]["said"][0] == "gemini 400"
+    cfg = await songflow.config()
+    txt = songflow.alert_texts(h, cfg)["ai"]
+    assert "Gemini (gemini-3.8-flash)" in txt and "2 tasida" in txt and "gemini 503" in txt and "kredit" in txt, txt
+    # bitta xato — xabar yo'q
+    llm.PROBLEMS.clear()
+    llm._gemini = scripted("gemini", [llm.LLMError("gemini 400")], calls)
+    llm._anthropic = scripted("anthropic", ["ok"], calls)
+    await llm.generate("main", "s", "p", 100)
+    assert "ai" not in songflow.alert_texts(await songflow.last_hour(), cfg)
+
+    # bot xabari: alert_check adminlarga yuboradi, soatiga bir marta
+    class Bot:
+        sent = []
+
+        async def send_message(self, chat_id, text, **kw):
+            self.sent.append((chat_id, text))
+    settings.admin_ids = "1"
+    for _ in range(2):
+        llm._gemini = scripted("gemini", [llm.LLMError("gemini 429")] * 2, calls)  # 429 da bir marta qayta so'raladi
+        llm._anthropic = scripted("anthropic", [RuntimeError("credit balance is too low")], calls)
+        try:
+            await llm.generate("main", "s", "p", 100)
+        except llm.LLMError:
+            pass
+    bot = Bot()
+    assert await songflow.alert_check(bot) == ["ai"] and "gemini 429" in bot.sent[0][1]
+    assert await songflow.alert_check(bot) == [] and len(bot.sent) == len(settings.admins)
     print("test_llm_fallback: OK")
 
 

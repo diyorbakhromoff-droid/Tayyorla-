@@ -84,6 +84,8 @@ LIMITS = {
 }
 LYRICS_WHY = {"limit_day": "Kunlik she'r limiti", "limit_total": "Jami she'r limiti", "rate": "Juda ko'p so'rov", "ai": REASONS["ai"]}
 KIND_LABELS = {"sample_failed": "Qo'shiq namunasi", "song_failed": "To'liq qo'shiq", "lyrics_failed": "She'r"}
+AI_ALERT_FAILED = 2  # she'r/matn umuman yozilmagan so'rovlar soni (1 soatda) — adminga xabar
+AI_ALERT_ANY = 5     # ...yoki asosiy AI xizmati xato bergan so'rovlar (zaxira yozib bergan bo'lsa ham)
 STUCK_MIN = 20  # navbatdagi qo'shiq shuncha daqiqada tayyor bo'lmasa — xizmat javob bermayapti deb hisoblanadi
 
 
@@ -231,6 +233,9 @@ async def lyrics_failed(uid: int, why: str, status: int, song_id: int | None = N
     """detail — AI xizmatining asl javobi (masalan, «gemini 503»): «Oxirgi xatolar» da ko'rinadi."""
     meta = {"r": why, "e": detail[:200]} if detail else {"r": why}
     await track.event("lyrics_failed", uid, ref_of(song_id) if song_id else "", status, meta)
+    if why == "ai":  # AI xizmati ishlamayotgan bo'lsa admin darhol bilsin (soatiga ko'pi bilan bitta xabar)
+        from . import videobot
+        await alert_check(videobot.BOT)
 
 
 @_quiet
@@ -546,7 +551,17 @@ async def last_hour(now: datetime | None = None) -> dict:
                 said.append(d)
         if len(said) >= 2:
             break
-    return {"attempts": ok + errors, "errors": errors, "pct": _pct(errors, ok + errors), "stuck": stuck, "said": said,
+    from . import llm
+    probs = [p for p in list(llm.PROBLEMS) if lo <= p[0] <= now]
+    ai_said: list[str] = []
+    for p in reversed(probs):  # eng yangi 3 xil javob
+        if p[3] not in ai_said:
+            ai_said.append(p[3])
+        if len(ai_said) >= 3:
+            break
+    ai = {"n": len(probs), "rescued": sum(1 for p in probs if p[4]), "failed": sum(1 for p in probs if not p[4]),
+          "who": Counter(f"{p[1]} ({p[2]})" for p in probs).most_common(1)[0][0] if probs else "", "said": ai_said}
+    return {"attempts": ok + errors, "errors": errors, "pct": _pct(errors, ok + errors), "stuck": stuck, "said": said, "ai": ai,
             "down": sum(n for r, n in reasons.items() if r in DOWN),
             "reasons": [{"key": k, "label": REASONS.get(k, k), "n": n} for k, n in reasons.most_common()]}
 
@@ -565,6 +580,20 @@ def alert_texts(h: dict, cfg: dict) -> dict[str, str]:
             parts.append(f"{h['stuck']} ta qo'shiq {STUCK_MIN} daqiqadan beri tayyor bo'lmayapti")
         out["down"] = ("🚨 Musiqa xizmati javob bermayapti: " + ", ".join(parts) + "."
                        + (f"\nSabablar: {why}." if why else "") + "\nBatafsil: admin panel → Tizim → Oxirgi xatolar.")
+    ai = h.get("ai") or {}
+    if ai.get("failed", 0) >= AI_ALERT_FAILED or ai.get("n", 0) >= AI_ALERT_ANY:
+        prov, _, rest = ai["who"].partition(" ")
+        who = f"{ {'gemini': 'Gemini', 'anthropic': 'Claude'}.get(prov, prov)} {rest}"
+        if ai["failed"]:
+            hurt = (f"{ai['failed']} tasida she'r yoki matn umuman yozilmadi — mijozlar «Hozir she'r yozib bo'lmadi» xatosini ko'rdi"
+                    + (f", {ai['rescued']} tasini zaxira xizmat yozib berdi" if ai["rescued"] else ""))
+        else:
+            hurt = "hammasini zaxira xizmat yozib berdi — mijozlar xato ko'rmadi, lekin zaxira qimmatroq bo'lishi mumkin"
+        out["ai"] = (f"🚨 Matn yozuvchi AI javob bermayapti: {who} — oxirgi 1 soatda {ai['n']} ta so'rov xato bo'ldi; {hurt}.\n"
+                     f"Xizmat javobi: {' | '.join(ai['said'])}\n"
+                     "Ko'pincha sababi: kredit yoki limit tugagan (429 — limit, 401/403 — kalit yoki to'lov). Google AI Studio → "
+                     "Billing yoki Anthropic Console → Billing ni tekshiring; vaqtincha admin panel → AI sozlamalarida "
+                     "boshqa xizmatni tanlash mumkin.")
     if h["attempts"] >= cfg["alert_min"] and h["pct"] > cfg["alert_pct"]:
         out["rate"] = (f"⚠️ Qo'shiq xizmatida xatolar ko'paydi: oxirgi 1 soatda {h['attempts']} ta urinishdan {h['errors']} tasi xato "
                        f"({str(h['pct']).replace('.', ',')}%, chegara {cfg['alert_pct']}%)."
