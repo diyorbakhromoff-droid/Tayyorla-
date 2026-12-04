@@ -357,7 +357,9 @@ async def main() -> None:
     assert await status_of(songapi.song_create(BODY, x_init_data=INIT[26])) == 502
     logging.disable(logging.NOTSET)
     FAIL["write"] = False
-    assert (await events("lyrics_failed", 26))[0].meta == {"r": "ai"} and (await events("song_form_done", 26))[0].ref == ""
+    lf = (await events("lyrics_failed", 26))[0]
+    assert lf.meta["r"] == "ai" and lf.meta.get("e"), lf.meta  # xizmatning asl sababi «Oxirgi xatolar» uchun saqlanadi
+    assert (await events("song_form_done", 26))[0].ref == ""
     # 27 va eski foydalanuvchi 10: faqat bo'limga kirdi
     assert await tr(27, "song_open", meta={"from": "new"}) and await tr(10, "song_open", meta={"from": "tab"})
 

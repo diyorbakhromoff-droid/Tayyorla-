@@ -41,6 +41,15 @@ def _limit(why: str, text: str) -> HTTPException:
     return e
 
 
+def _ai_failed(exc: BaseException) -> HTTPException:
+    """She'r yozuvchi AI javob bermadi: mijozga umumiy matn, statistikaga (Oxirgi xatolar) — xizmatning asl sababi."""
+    from .ai import AIError
+    from .llm import short_error
+    e = HTTPException(502, "Hozir she'r yozib bo'lmadi, qayta urinib ko'ring")
+    e.err = str(exc)[:160] if isinstance(exc, AIError) else short_error(exc)
+    return e
+
+
 def _why(e: HTTPException) -> str:
     """She'r yozilmaganining sababi: limit (qaysi biri), juda ko'p so'rov yoki AI xizmati xatosi."""
     return getattr(e, "why", "rate") if e.status_code == 429 else "ai"
@@ -160,12 +169,12 @@ async def song_create(body: SongIn, x_init_data: str = Header("")):
                     voice=body.voice, answers=answers)
         try:
             song.title, song.lyrics, song.tags = await songs.write_lyrics(song)
-        except Exception:
+        except Exception as exc:
             log.exception("Qo'shiq matnini yozib bo'lmadi")
-            raise HTTPException(502, "Hozir she'r yozib bo'lmadi, qayta urinib ko'ring")
+            raise _ai_failed(exc) from exc
     except HTTPException as e:
         await songflow.form_done(uid, body.relation, body.occasion, body.recipient, at=sent_at)
-        await songflow.lyrics_failed(uid, _why(e), e.status_code)
+        await songflow.lyrics_failed(uid, _why(e), e.status_code, detail=getattr(e, "err", ""))
         raise
     async with Session() as s:
         s.add(song)
@@ -201,9 +210,9 @@ async def song_lyrics(song_id: int, body: LyricsIn, x_init_data: str = Header(""
                 await _lyrics_quota(uid)
                 try:
                     title, text, tags = await songs.write_lyrics(song, body.instruction)
-                except Exception:
+                except Exception as exc:
                     log.exception("Qo'shiq matnini qayta yozib bo'lmadi")
-                    raise HTTPException(502, "Hozir she'r yozib bo'lmadi, qayta urinib ko'ring")
+                    raise _ai_failed(exc) from exc
                 song.title, song.lyrics, song.tags = title, text, tags or song.tags
                 row = costs.ai_row(getattr(song, "_lyrics_usage", None), "lyrics_edit", uid, f"song:{song.id}")
                 if row is not None:
@@ -224,7 +233,7 @@ async def song_lyrics(song_id: int, body: LyricsIn, x_init_data: str = Header(""
             out = song_out(song)
     except HTTPException as e:
         if how == "ai" and e.status_code in (429, 502):
-            await songflow.lyrics_failed(uid, _why(e), e.status_code, song_id)
+            await songflow.lyrics_failed(uid, _why(e), e.status_code, song_id, getattr(e, "err", ""))
         raise
     if how:
         await songflow.lyrics_ready(song, how)

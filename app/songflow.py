@@ -227,8 +227,10 @@ async def lyrics_ready(song: Song, how: str = "new") -> None:
 
 
 @_quiet
-async def lyrics_failed(uid: int, why: str, status: int, song_id: int | None = None) -> None:
-    await track.event("lyrics_failed", uid, ref_of(song_id) if song_id else "", status, {"r": why})
+async def lyrics_failed(uid: int, why: str, status: int, song_id: int | None = None, detail: str = "") -> None:
+    """detail — AI xizmatining asl javobi (masalan, «gemini 503»): «Oxirgi xatolar» da ko'rinadi."""
+    meta = {"r": why, "e": detail[:200]} if detail else {"r": why}
+    await track.event("lyrics_failed", uid, ref_of(song_id) if song_id else "", status, meta)
 
 
 @_quiet

@@ -7,8 +7,10 @@ Narxlar rasmiy sahifalardan ($ / 1 mln token, kirish va chiqish; chiqishga fikrl
   Anthropic: platform.claude.com/docs/en/about-claude/pricing; Google: aistudio.google.com/docs/pricing
 """
 
+import asyncio
 import json
 import logging
+import re
 from types import SimpleNamespace
 
 import aiohttp
@@ -91,9 +93,63 @@ async def generate(tier: str, system: str, prompt: str, max_tokens: int, effort:
                    schema: dict | None = None, provider: str | None = None, model: str | None = None,
                    image: tuple[bytes, str] | None = None):
     """Matn (schema bo'lsa — JSON matn) va usage (input_tokens, output_tokens, model).
-    image=(baytlar, mime) — rasm yoki PDF (masalan, to'lov cheki) so'rovga qo'shiladi."""
-    if not provider or not model:
+    image=(baytlar, mime) — rasm yoki PDF (masalan, to'lov cheki) so'rovga qo'shiladi.
+    Xizmat vaqtincha javob bermasa (band, 5xx, bo'sh yoki uzilgan javob, tarmoq) — bir marta qayta so'raladi; baribir
+    o'xshamasa va ikkinchi xizmatning kaliti bo'lsa — zaxira sifatida o'sha xizmatga yuboriladi. Admin aniq xizmat va
+    modelni ko'rsatgan sinov so'rovida zaxira ishlatilmaydi."""
+    explicit = bool(provider and model)
+    if not explicit:
         provider, model = await active(tier)
+    args = (system, prompt, max_tokens, effort, schema, image)
+    try:
+        return await _call(provider, model, *args)
+    except Exception as e:  # noqa: BLE001 — sababi pastda xabarga yoziladi
+        first = e
+    if _transient(first):
+        await asyncio.sleep(RETRY_WAIT)
+        try:
+            return await _call(provider, model, *args)
+        except Exception as e:  # noqa: BLE001
+            first = e
+    spare = None if explicit else await _spare(provider, tier)
+    if spare:
+        log.warning("%s %s javob bermadi (%s) — zaxira: %s %s", provider, model, short_error(first), *spare)
+        try:
+            return await _call(*spare, *args)
+        except Exception as e:  # noqa: BLE001
+            raise LLMError(f"{short_error(first)}; zaxira {spare[0]}: {short_error(e)}") from e
+    if isinstance(first, LLMError):
+        raise first
+    raise LLMError(short_error(first)) from first
+
+
+RETRY_WAIT = 2.0
+_TRANSIENT = re.compile(r"gemini (408|429|5\d\d)|^empty:|^bad_json|timeout|overload|rate.?limit|internal server|connection|529|503|502|500",
+                        re.I)
+
+
+def short_error(e: BaseException) -> str:
+    """Panel va statistikada ko'rinadigan qisqa sabab (kalitlar va uzun belgilar ketma-ketligisiz)."""
+    text = str(e) if isinstance(e, LLMError) else f"{type(e).__name__}: {e}"
+    return re.sub(r"[A-Za-z0-9_\-]{28,}", "…", " ".join(text.split()))[:160]
+
+
+def _transient(e: BaseException) -> bool:
+    if isinstance(e, (asyncio.TimeoutError, aiohttp.ClientError, anthropic.APIConnectionError, anthropic.RateLimitError,
+                      anthropic.InternalServerError)):
+        return True
+    return bool(_TRANSIENT.search(str(e)))
+
+
+async def _spare(provider: str, tier: str) -> tuple[str, str] | None:
+    """Ikkinchi xizmat (kaliti bo'lsa) va uning shu daraja uchun modeli."""
+    other = "anthropic" if provider == "gemini" else "gemini"
+    if not (settings.anthropic_api_key if other == "anthropic" else settings.gemini_key):
+        return None
+    return other, (await config())[other][tier]
+
+
+async def _call(provider, model, system, prompt, max_tokens, effort, schema, image):
     if provider == "gemini":
         return await _gemini(model, system, prompt, max_tokens, effort, schema, image)
     return await _anthropic(model, system, prompt, max_tokens, effort, schema, image)
