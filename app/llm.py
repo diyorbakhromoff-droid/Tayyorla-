@@ -47,6 +47,7 @@ DEFAULTS = {
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 _client: anthropic.AsyncAnthropic | None = None
+_client_key = ""
 
 
 class LLMError(Exception):
@@ -61,16 +62,23 @@ def price(model: str) -> tuple[float, float] | None:
 
 
 async def config() -> dict:
+    """{provider, anthropic: {main, light}, gemini: {...}, anthropic_key}. Admin kiritgan Claude kaliti xotiraga ham
+    yuklanadi (settings.anthropic_key) — javobda faqat ichki ishlatish uchun, admin panelga yuborilmaydi."""
+    from .config import RUNTIME
     v = await store.get(KEY) or {}
-    out = {"provider": v.get("provider", DEFAULTS["provider"])}
+    RUNTIME["anthropic_key"] = v.get("anthropic_key", "")
+    out = {"provider": v.get("provider", DEFAULTS["provider"]), "anthropic_key": v.get("anthropic_key", "")}
     for p in MODELS:
         cur = v.get(p) or {}
         out[p] = {t: cur.get(t) if cur.get(t) in MODELS[p] else DEFAULTS[p][t] for t in ("main", "light")}
     return out
 
 
-async def save(provider: str | None, models: dict) -> dict:
+async def save(provider: str | None, models: dict, anthropic_key: str | None = None) -> dict:
+    """anthropic_key: None — o'zgarmaydi, "" — o'chiriladi (.env dagisi qoladi)."""
     cfg = await config()
+    if anthropic_key is not None:
+        cfg["anthropic_key"] = anthropic_key
     if provider in PROVIDERS:
         cfg["provider"] = provider
     for p, tiers in (models or {}).items():
@@ -78,15 +86,18 @@ async def save(provider: str | None, models: dict) -> dict:
             if p in MODELS and t in ("main", "light") and m in MODELS[p]:
                 cfg[p][t] = m
     await store.put(KEY, cfg)
+    await config()  # yangi kalit darhol ishlasin
     return cfg
 
 
 async def active(tier: str) -> tuple[str, str]:
-    """(xizmat, model). Gemini tanlangan, lekin kaliti yo'q bo'lsa — Anthropic."""
+    """(xizmat, model). Tanlangan xizmatning kaliti yo'q bo'lsa — kaliti bor ikkinchisi."""
     cfg = await config()
     p = cfg["provider"]
     if p == "gemini" and not settings.gemini_key:
         p = "anthropic"
+    elif p == "anthropic" and not settings.anthropic_key and settings.gemini_key:
+        p = "gemini"
     return p, cfg[p][tier]
 
 
@@ -159,7 +170,7 @@ def _transient(e: BaseException) -> bool:
 async def _spare(provider: str, tier: str) -> tuple[str, str] | None:
     """Ikkinchi xizmat (kaliti bo'lsa) va uning shu daraja uchun modeli."""
     other = "anthropic" if provider == "gemini" else "gemini"
-    if not (settings.anthropic_api_key if other == "anthropic" else settings.gemini_key):
+    if not (settings.anthropic_key if other == "anthropic" else settings.gemini_key):
         return None
     return other, (await config())[other][tier]
 
@@ -178,9 +189,10 @@ def _b64(data: bytes) -> str:
 # ---------------------------------------------------------------- Anthropic
 
 def _anthropic_client() -> anthropic.AsyncAnthropic:
-    global _client
-    if _client is None:
-        _client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key or None)
+    global _client, _client_key
+    if _client is None or _client_key != settings.anthropic_key:  # admin kalitni almashtirsa — yangi mijoz
+        _client_key = settings.anthropic_key
+        _client = anthropic.AsyncAnthropic(api_key=_client_key or None)
     return _client
 
 

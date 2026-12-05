@@ -112,8 +112,12 @@ async def main() -> None:
     row = costs.ai_row(SimpleNamespace(input_tokens=10, output_tokens=5, model="gemini-3.8-flash"), "site_text")
     assert row.model == "gemini-3.8-flash"
 
-    # qaytarish: Anthropic
+    # qaytarish: Anthropic (kaliti bor bo'lsa; kaliti yo'q bo'lsa — Google ishlaydi)
+    from app.config import settings
     await llm.save("anthropic", {})
+    if settings.gemini_key and not settings.anthropic_key:
+        assert (await llm.active("main"))[0] == "gemini"
+        settings.anthropic_api_key = "sk-ant-test"
     assert (await llm.active("main"))[0] == "anthropic"
     store.forget()
     print("✅ AI xizmati tekshiruvlari o'tdi")

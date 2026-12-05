@@ -121,6 +121,26 @@ async def main() -> None:
     bot = Bot()
     assert await songflow.alert_check(bot) == ["ai"] and "gemini 429" in bot.sent[0][1]
     assert await songflow.alert_check(bot) == [] and len(bot.sent) == len(settings.admins)
+    # Claude kaliti admin paneldan: saqlanadi, settings.anthropic_key orqali ishlaydi, panelga qaytarilmaydi
+    settings.anthropic_api_key = ""
+    await llm.save("anthropic", {}, "sk-ant-test-key")
+    assert settings.anthropic_key == "sk-ant-test-key" and (await llm.active("main"))[0] == "anthropic"
+    from app import admin
+    info = await admin.ai_info()
+    assert info["anthropic_key"] is True and "sk-ant" not in str(info)
+    # Claude tanlangan, lekin kaliti yo'q — Google ishlaydi (va aksincha)
+    await llm.save(None, {}, "")
+    assert not settings.anthropic_key and (await llm.active("main"))[0] == "gemini"
+    settings.gemini_api_key, settings.anthropic_api_key = "", "a"
+    await llm.save("gemini", {})
+    assert (await llm.active("main"))[0] == "anthropic"
+    # noto'g'ri ko'rinishdagi kalit rad etiladi (tarmoqqa chiqmasdan)
+    from fastapi import HTTPException
+    try:
+        await admin.ai_save(admin.AIConfigIn(anthropic_key="AIza-google-key-1234567890"), uid=1)
+        raise AssertionError
+    except HTTPException as e:
+        assert e.status_code == 400 and "sk-ant-" in e.detail
     print("test_llm_fallback: OK")
 
 

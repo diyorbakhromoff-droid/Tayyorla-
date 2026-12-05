@@ -1426,9 +1426,11 @@
           <label class="f">She'r yozish: jami<input class="in" type="number" name="ly_total" min="0" max="1000" value="${(d.song_limits || {}).ly_total ?? 5}"><small>bir kishiga · balansi bor mijozga cheklanmaydi</small></label>
           <div><button class="btn primary" type="submit">Saqlash</button></div></div></form></section>` : ""}
       ${d.ai ? (() => { const A = d.ai, opt = (p, cur) => A.models[p].map((m) => `<option value="${m.id}"${m.id === cur ? " selected" : ""}>${esc(m.name)} · $${m.in}/$${m.out}</option>`).join("");
-        return `<section class="blk"><div class="bh"><h2>AI xizmati (she'r va matnlar)</h2><p>Hozir <b>${A.provider === "gemini" ? "Google Gemini" : "Anthropic Claude"}</b> ishlayapti.${A.wanted === "gemini" && !A.gemini_key ? " Gemini tanlangan, lekin Google kaliti yo'q — kalitni «Musiqa xizmati» bo'limida kiriting." : ""} Narx — 1 mln token uchun, kirish/chiqish.</p></div>
+        return `<section class="blk"><div class="bh"><h2>AI xizmati (she'r va matnlar)</h2><p>Hozir <b>${A.provider === "gemini" ? "Google Gemini" : "Anthropic Claude"}</b> ishlayapti.${A.wanted === "gemini" && !A.gemini_key ? " Gemini tanlangan, lekin Google kaliti yo'q — kalitni «Musiqa xizmati» bo'limida kiriting." : ""}
+          Zaxira: ${A.gemini_key && A.anthropic_key ? "<b>yoqilgan</b> — tanlangan xizmat javob bermasa, she'r va matnni ikkinchisi yozadi" : `<b>ishlamaydi</b> — buning uchun ikkala kalit kerak (Google ${A.gemini_key ? "✓" : "✗"}, Claude ${A.anthropic_key ? "✓" : "✗"})`}. Narx — 1 mln token uchun, kirish/chiqish.</p></div>
         <form class="form" id="aicfg"><div class="fields">
           <label class="f">Xizmat<select class="in" name="provider"><option value="anthropic"${A.wanted !== "gemini" ? " selected" : ""}>Anthropic (Claude)</option><option value="gemini"${A.wanted === "gemini" ? " selected" : ""}>Google (Gemini)</option></select><small>Google kaliti Lyria bilan bir xil</small></label>
+          <label class="f">Claude kaliti<input class="in" type="password" name="anthropic_key" autocomplete="new-password" data-lpignore="true" data-1p-ignore spellcheck="false" placeholder="${A.anthropic_key ? "saqlangan ✓ — almashtirish uchun yangisini qo'ying" : "console.anthropic.com → API keys (sk-ant-…)"}"><small>Kalit hech qayerda ko'rsatilmaydi</small></label>
           <label class="f">Claude: asosiy<select class="in" name="anthropic_main">${opt("anthropic", A.anthropic.main)}</select><small>she'r, sayt matni, tahrir</small></label>
           <label class="f">Claude: yengil<select class="in" name="anthropic_light">${opt("anthropic", A.anthropic.light)}</select><small>video matni, tarjima</small></label>
           <label class="f">Gemini: asosiy<select class="in" name="gemini_main">${opt("gemini", A.gemini.main)}</select><small>she'r, sayt matni, tahrir</small></label>
@@ -1473,8 +1475,9 @@
       const val = () => { const fd = new FormData(aic); return { provider: fd.get("provider"),
         anthropic: { main: fd.get("anthropic_main"), light: fd.get("anthropic_light") }, gemini: { main: fd.get("gemini_main"), light: fd.get("gemini_light") } }; };
       aic.onsubmit = async (e) => {
-        e.preventDefault(); const body = val();
-        try { const r = await api("/api/admin/ai", body); toast(r.provider === body.provider ? "Saqlandi" : "Saqlandi, lekin Google kaliti yo'q — Claude ishlayapti"); render(); }
+        e.preventDefault(); const body = val(); const key = (new FormData(aic).get("anthropic_key") || "").trim();
+        if (key) body.anthropic_key = key;
+        try { const r = await api("/api/admin/ai", body); toast(r.provider === body.provider ? "Saqlandi" : `Saqlandi, lekin ${body.provider === "gemini" ? "Google" : "Claude"} kaliti yo'q — ikkinchisi ishlayapti`); render(); }
         catch (err) { toast(err.message, true); }
       };
       $("#aitest").onclick = async () => {

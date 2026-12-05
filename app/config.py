@@ -78,6 +78,11 @@ class Settings(BaseSettings):
         return RUNTIME.get("gemini_key") or self.gemini_api_key
 
     @property
+    def anthropic_key(self) -> str:
+        """Claude kaliti: admin paneldan kiritilgani (AI xizmati) yoki .env dagi ANTHROPIC_API_KEY."""
+        return RUNTIME.get("anthropic_key") or self.anthropic_api_key
+
+    @property
     def songs_on(self) -> bool:
         return bool(self.elevenlabs_api_key or self.gemini_key)
 

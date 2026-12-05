@@ -1604,7 +1604,7 @@ async def ai_info() -> dict:
     cfg = await llm.config()
     provider, _ = await llm.active("main")
     return {"provider": provider, "wanted": cfg["provider"], "gemini_key": bool(settings.gemini_key),
-            "anthropic_key": bool(settings.anthropic_api_key), "anthropic": cfg["anthropic"], "gemini": cfg["gemini"],
+            "anthropic_key": bool(settings.anthropic_key), "anthropic": cfg["anthropic"], "gemini": cfg["gemini"],
             "models": {p: [{"id": m, "name": n, "in": i, "out": o} for m, (n, i, o) in ms.items()] for p, ms in llm.MODELS.items()}}
 
 
@@ -1612,13 +1612,33 @@ class AIConfigIn(BaseModel):
     provider: str | None = Field(default=None, pattern="^(anthropic|gemini)$")
     anthropic: dict[str, str] | None = None
     gemini: dict[str, str] | None = None
+    anthropic_key: str | None = Field(default=None, max_length=400)  # bo'sh satr — kalitni o'chirish
+
+
+async def anthropic_key_rejected(key: str) -> bool:
+    """Claude kalitini tekshirish (pul olinmaydigan so'rov — modellar ro'yxati). Tarmoq xatosida rad etilmaydi."""
+    import anthropic
+    try:
+        await anthropic.AsyncAnthropic(api_key=key, max_retries=0, timeout=15).models.list(limit=1)
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+        return True
+    except Exception:  # noqa: BLE001
+        log.warning("Claude kalitini tekshirib bo'lmadi (tarmoq?) — kalit saqlanadi")
+    return False
 
 
 @router.post("/ai")
 async def ai_save(body: AIConfigIn, uid: int = Depends(admin_uid)):
     from . import llm
-    cfg = await llm.save(body.provider, {"anthropic": body.anthropic or {}, "gemini": body.gemini or {}})
-    log.info("AI xizmati o'zgardi: %s (admin %s)", cfg, uid)
+    key = None
+    if body.anthropic_key is not None:
+        key = "".join(body.anthropic_key.split())
+        if key and not re.fullmatch(r"sk-ant-[\x21-\x7e]{20,380}", key):
+            raise HTTPException(400, "Claude kaliti «sk-ant-» bilan boshlanadi. console.anthropic.com → API keys dan to'liq nusxalab qo'ying")
+        if key and await anthropic_key_rejected(key):
+            raise HTTPException(400, "Anthropic bu kalitni qabul qilmadi. Kalitni qayta nusxalab qo'ying yoki yangisini yarating")
+    cfg = await llm.save(body.provider, {"anthropic": body.anthropic or {}, "gemini": body.gemini or {}}, key)
+    log.info("AI xizmati o'zgardi: %s, Claude kaliti %s (admin %s)", cfg["provider"], "bor" if settings.anthropic_key else "yo'q", uid)
     return await ai_info()
 
 
@@ -1635,6 +1655,8 @@ async def ai_test(body: AITestIn, uid: int = Depends(admin_uid)):
         raise HTTPException(400, "Noma'lum model")
     if body.provider == "gemini" and not settings.gemini_key:
         raise HTTPException(400, "Avval «Musiqa xizmati» bo'limida Google kalitini kiriting")
+    if body.provider == "anthropic" and not settings.anthropic_key:
+        raise HTTPException(400, "Avval shu bo'limda Claude kalitini kiriting")
     started = _time.time()
     prompt = ("Matn turi: onaga tug'ilgan kun tabrigi.\nMa'lumotlar: {\"ism\": \"Dilnoza opa\", \"xarakter\": \"mehribon, g'amxo'r, hazilkash\", "
               "\"xotira\": \"har tong choy damlab kutadi\"}\nFoydalanuvchi istagi: samimiy va ta'sirli bo'lsin")
