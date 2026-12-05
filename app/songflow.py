@@ -591,9 +591,9 @@ def alert_texts(h: dict, cfg: dict) -> dict[str, str]:
             hurt = "hammasini zaxira xizmat yozib berdi — mijozlar xato ko'rmadi, lekin zaxira qimmatroq bo'lishi mumkin"
         out["ai"] = (f"🚨 Matn yozuvchi AI javob bermayapti: {who} — oxirgi 1 soatda {ai['n']} ta so'rov xato bo'ldi; {hurt}.\n"
                      f"Xizmat javobi: {' | '.join(ai['said'])}\n"
-                     "Ko'pincha sababi: kredit yoki limit tugagan (429 — limit, 401/403 — kalit yoki to'lov). Google AI Studio → "
-                     "Billing yoki Anthropic Console → Billing ni tekshiring; vaqtincha admin panel → AI sozlamalarida "
-                     "boshqa xizmatni tanlash mumkin.")
+                     "Ko'pincha sababi: 402 — AI Studio'dagi oldindan to'langan (Prepay) balans shu kalitning loyihasida tugagan; "
+                     "429 — limit; 401/403 — kalit. Google AI Studio → Billing (aynan shu loyiha) yoki Anthropic Console → "
+                     "Billing ni tekshiring; vaqtincha admin panel → AI sozlamalarida boshqa xizmatni tanlash mumkin.")
     if h["attempts"] >= cfg["alert_min"] and h["pct"] > cfg["alert_pct"]:
         out["rate"] = (f"⚠️ Qo'shiq xizmatida xatolar ko'paydi: oxirgi 1 soatda {h['attempts']} ta urinishdan {h['errors']} tasi xato "
                        f"({str(h['pct']).replace('.', ',')}%, chegara {cfg['alert_pct']}%)."
