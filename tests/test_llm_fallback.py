@@ -96,7 +96,7 @@ async def main() -> None:
     assert h["ai"]["who"] == "gemini (gemini-3.8-flash)" and h["ai"]["said"][0] == "gemini 400"
     cfg = await songflow.config()
     txt = songflow.alert_texts(h, cfg)["ai"]
-    assert "Gemini (gemini-3.8-flash)" in txt and "2 tasida" in txt and "gemini 503" in txt and "kredit" in txt, txt
+    assert "Gemini (gemini-3.8-flash)" in txt and "2 tasida" in txt and "gemini 503" in txt and "Prepay" in txt, txt
     # bitta xato — xabar yo'q
     llm.PROBLEMS.clear()
     llm._gemini = scripted("gemini", [llm.LLMError("gemini 400")], calls)
