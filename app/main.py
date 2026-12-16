@@ -91,6 +91,8 @@ async def main() -> None:
     server = uvicorn.Server(uvicorn.Config(web.app, host=settings.host, port=settings.port, log_level="info",
                                            proxy_headers=True, forwarded_allow_ips="*"))  # haqiqiy IP Caddy dan (app porti tashqariga ochilmagan)
     await pricing.apply()  # admin paneldagi narxlar
+    from . import announce
+    asyncio.create_task(announce.run_once(bot))  # bir martalik e'lon (narx yangilanishi) — bir marta, keyin o'tkazib yuboriladi
     await asyncio.gather(server.serve(), dp.start_polling(bot), reminder_loop(bot), songs.worker(bot), nudges.loop(bot), pricing.loop(bot),
                          paysurvey.loop(bot))
 
