@@ -412,7 +412,7 @@ async def collect(s, cfg: dict, now: datetime) -> list[Job]:
                 continue
             if j.seq == "song":
                 song = songs_due[j.user_id]
-                price = settings.song_site_price if j.user_id in site_buyers else settings.song_price
+                price = min(settings.song_site_price, settings.song_price) if j.user_id in site_buyers else settings.song_price
                 promo = promo_of(song, now)
                 price = min(price, promo["price"]) if promo else price
                 if sale and j.user_id not in sale_used:

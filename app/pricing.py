@@ -156,8 +156,38 @@ def _apply(cfg: dict) -> None:
         setattr(settings, attr, cfg["prices"][k])
 
 
+# Bir martalik narx yangilanishi (2026-dekabr): qo'shiq 9 900 so'm; sotib olmaganlarga namunadan 3 soat keyin 4 900 so'mlik
+# chegirma; boshqa chegirmalar (paketlar, aksiya, A/B, eski namunalarga taklif) o'chiriladi. Serverda bir marta qo'llanadi
+# (belgisi bazada), keyin admin panelda istalgancha o'zgartirsa bo'ladi.
+PRICE_UPDATE = {"id": "song-9900-2026-12", "song": 9900, "promo_price": 4900, "promo_delay": 3}
+PRICE_UPDATE_KEY = "price_update"
+
+
+async def price_update() -> bool:
+    """PRICE_UPDATE ni bir marta qo'llaydi. Qo'llandimi."""
+    if (await store.get(PRICE_UPDATE_KEY) or {}).get("id") == PRICE_UPDATE["id"]:
+        return False
+    u = PRICE_UPDATE
+    raw = dict(await store.get(KEY, {}) or {})
+    raw["prices"] = {**(raw.get("prices") or {}), "song": u["song"]}
+    raw["promo"] = {**DEFAULT_PROMO, **(raw.get("promo") or {}), "on": True, "price": u["promo_price"], "delay": u["promo_delay"]}
+    raw["packs"] = [{**p, "on": False} for p in (raw.get("packs", DEFAULT_PACKS) or [])]
+    raw["ab"] = {**(raw.get("ab") or {}), "on": False}
+    raw["sale"] = {**(raw.get("sale") or {}), "on": False}
+    await save(raw)
+    await backfill_set(False)
+    await store.put(PRICE_UPDATE_KEY, {"id": u["id"], "at": utcnow().isoformat(timespec="seconds")})
+    log.warning("Narx yangilanishi qo'llandi: qo'shiq %s so'm, chegirma %s so'm (%s soatdan keyin), paketlar/aksiya/A-B o'chirildi",
+                u["song"], u["promo_price"], u["promo_delay"])
+    return True
+
+
 async def apply() -> dict:
-    """Ishga tushganda: bazadagi narxlarni settings ga qo'yadi."""
+    """Ishga tushganda: bir martalik narx yangilanishi (bo'lsa) va bazadagi narxlarni settings ga qo'yish."""
+    try:
+        await price_update()
+    except Exception:
+        log.exception("Narx yangilanishini qo'llab bo'lmadi")
     cfg = await config()
     _apply(cfg)
     return cfg

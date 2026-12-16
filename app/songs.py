@@ -364,7 +364,7 @@ async def quote(s, uid: int, song: Song | None = None) -> tuple[int, dict | None
     if settings.song_site_price > 0:
         has_site = await s.scalar(select(func.count()).select_from(Site).where(Site.owner_id == uid, Site.status == "paid", Site.kind == "site"))
         if has_site:
-            price = settings.song_site_price
+            price = min(settings.song_site_price, settings.song_price)  # oddiy narx arzonroq bo'lsa — oddiy narx
     regular = price
     from .pricing import promo_of, sale_quote
     if song is not None:
