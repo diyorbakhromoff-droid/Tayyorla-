@@ -795,7 +795,7 @@
           if (S.sm && e.detail.price) S.sm.price = e.detail.price;
           draw(); limitSheet(e.detail.reason);
         } else if (e.status === 403 && e.detail && e.detail.code === "need_sub") {
-          subSheet(e.detail.channel, btn);
+          subSheet(e.detail, btn);
         } else fail(e);
       }
     }
@@ -850,12 +850,12 @@
         if (song.site) toast(T("song.site_updated"));
       } catch (e) { App.busy(btn, false); fail(e); }
     }
-    function subSheet(channel, btn) {
+    function subSheet(detail, btn) {
       const sh = App.sheet(`<div class="sh-head"><span class="sh-ic">${icon("send")}</span><div><h1>${esc(T("song.sub_t"))}</h1>
           <p>${esc(T("song.sub_s"))}</p></div></div>
-        <button type="button" class="btn" id="sbGo">${esc(T("song.sub_go"))}</button>
+        ${App.channelButtons(App.channels(detail), T("song.sub_go"))}
         <button type="button" class="btn ghost" id="sbDone">${esc(T("song.sub_done"))}</button>`, { label: T("song.sub_t") });
-      $("#sbGo", sh.el).onclick = () => { haptic(); if (channel) App.openLink(channel); };
+      App.bindChannels(sh.el);
       $("#sbDone", sh.el).onclick = () => { sh.close(); preview(btn); };
     }
     function limitSheet(reason) {

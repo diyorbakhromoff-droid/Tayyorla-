@@ -310,6 +310,17 @@
   // Narx 0 — «Bepul». freeGate: bepul olish sharti bajarilmagan (do'st taklifi, kanal obunasi yoki bugungi limit) —
   // nima qilish kerakligini ko'rsatadi; «Tekshirish» bosilganda retry() qayta urinadi.
   App.price = (n) => (+n ? App.money(n) : T("price.free"));
+  // Obuna kanallari tartib bilan (birinchisi egasining kanali): har biri alohida tugma, hammasiga obuna shart
+  App.channels = (d) => {
+    const list = (d && d.channels && d.channels.length ? d.channels : null) || (S.me && S.me.channels && S.me.channels.length ? S.me.channels : null)
+      || (S.vm && S.vm.channels && S.vm.channels.length ? S.vm.channels : null);
+    if (list) return list;
+    const one = (d && d.channel) || (S.me || {}).channel || (S.vm || {}).channel;
+    return one ? [{ name: "", url: one }] : [];
+  };
+  App.channelButtons = (list, label) => list.map((x, i) => `<button type="button" class="btn" data-ch="${esc(x.url)}">${icon("channel", "s")}${esc(x.name || label)}</button>`).join("")
+    + (list.length > 1 ? `<small class="hint" style="text-align:center">${esc(T("gate.sub_all", { n: list.length }))}</small>` : "");
+  App.bindChannels = (root) => root.querySelectorAll("[data-ch]").forEach((b) => (b.onclick = () => { haptic(); openLink(b.dataset.ch); }));
   App.freeGate = (d, retry) => {
     d = d || {};
     const ref = d.code === "need_ref", sub = d.code === "need_sub";
@@ -321,11 +332,12 @@
         <p>${esc(text)}</p></div></div>
       <div class="stack">
         ${ref ? `<button type="button" class="btn" id="fgGo">${icon("share", "s")}${esc(T("gate.ref_btn"))}</button>` : ""}
-        ${sub ? `<button type="button" class="btn" id="fgGo">${icon("channel", "s")}${esc(T("gate.sub_btn"))}</button>` : ""}
+        ${sub ? App.channelButtons(App.channels(d), T("gate.sub_btn")) : ""}
         ${ref || sub ? `<button type="button" class="btn ghost" id="fgCheck">${esc(T("gate.check"))}</button>` : `<button type="button" class="btn" id="fgOk">${esc(T("pw.ok"))}</button>`}
       </div>`, { label: title });
     const go = $("#fgGo", s.el), check = $("#fgCheck", s.el), ok = $("#fgOk", s.el);
-    if (go) go.onclick = () => { haptic(); ref ? shareUrl(d.link || (S.me || {}).ref_link, T("ref.share_text")) : openLink(d.channel || (S.me || {}).channel); };
+    if (go) go.onclick = () => { haptic(); shareUrl(d.link || (S.me || {}).ref_link, T("ref.share_text")); };
+    App.bindChannels(s.el);
     if (check) check.onclick = () => { s.close(); if (retry) retry(); };
     if (ok) ok.onclick = () => s.close();
     return s;

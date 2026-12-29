@@ -103,7 +103,7 @@ async def songs_meta(x_init_data: str = Header("")):
     return {**songs.meta(), "on": settings.songs_on, "price": price, "sale": sale_out, "free_previews": left, "free_per_day": per_user,
             "balance": user.balance if user else 0, "credits": credits, "gift": gift,
             "packs": pricing.packs_public(cfg),
-            "preview_sub": sub, "channel": settings.channel_link if sub else ""}
+            "preview_sub": sub, "channel": settings.channel_link if sub else "", "channels": settings.channel_links if sub else []}
 
 
 @router.get("/api/songs")
@@ -269,7 +269,7 @@ async def song_preview(song_id: int, x_init_data: str = Header("")):
                 from . import videobot
                 if videobot.BOT and not await videobot.is_subscribed(videobot.BOT, uid):
                     flow["limit"] = "sub"
-                    raise HTTPException(403, {"code": "need_sub", "channel": settings.channel_link})
+                    raise HTTPException(403, {"code": "need_sub", "channel": settings.channel_link, "channels": settings.channel_links})
             if await songs.provider() == "elevenlabs" and not await songs.enough_credits(songs.preview_credits(song)):
                 flow["fail"] = "no_credits"
                 raise HTTPException(503, "Qo'shiq xizmati vaqtincha band. Birozdan so'ng qayta urinib ko'ring.")

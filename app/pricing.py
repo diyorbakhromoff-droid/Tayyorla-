@@ -142,11 +142,24 @@ def channel_of(v) -> str:
     return "@" + c
 
 
+def channels_of(v) -> str:
+    """Bir nechta kanal vergul (yoki bo'sh joy) bilan: «@a, t.me/b» → «@a,@b». Tartib saqlanadi: birinchisi tugmalarda
+    birinchi. Bo'sh — obuna so'ralmaydi."""
+    out: list[str] = []
+    for part in str(v or "").replace(" ", ",").split(","):
+        c = channel_of(part)
+        if c and c not in out:
+            out.append(c)
+    if len(out) > 5:
+        raise PriceError("Kanal: ko'pi bilan 5 ta")
+    return ",".join(out)
+
+
 def clean_free(raw: dict | None) -> dict:
     """«Bepul rejim» shartlari: obuna kanali, kunlik bepul saytlar va videolar, kerakli do'stlar soni."""
     fr = {**FREE_BASE, **(raw or {})}
     try:
-        channel = channel_of(fr["channel"])
+        channel = channels_of(fr["channel"])
     except PriceError:
         if fr["channel"] != FREE_BASE["channel"]:
             raise
@@ -234,12 +247,34 @@ async def price_update() -> bool:
     return True
 
 
+# Bir martalik kanal yangilanishi (2026-dekabr): bepul olish uchun ikki kanalga obuna — avval egasining shaxsiy kanali,
+# keyin Tayyorla kanali. Serverda bir marta qo'llanadi (belgisi bazada), keyin admin panelda istalgancha o'zgartiriladi.
+CHANNEL_UPDATE = {"id": "channels-2026-12", "channel": "@uchinchishaxs_blog,@tayyorlaai"}
+CHANNEL_UPDATE_KEY = "channel_update"
+
+
+async def channel_update() -> bool:
+    """CHANNEL_UPDATE ni bir marta qo'llaydi. Qo'llandimi."""
+    if (await store.get(CHANNEL_UPDATE_KEY) or {}).get("id") == CHANNEL_UPDATE["id"]:
+        return False
+    raw = dict(await store.get(KEY, {}) or {})
+    raw["free"] = {**FREE_BASE, **(raw.get("free") or {}), "channel": CHANNEL_UPDATE["channel"]}
+    await save(raw)
+    await store.put(CHANNEL_UPDATE_KEY, {"id": CHANNEL_UPDATE["id"], "at": utcnow().isoformat(timespec="seconds")})
+    log.warning("Obuna kanallari yangilandi: %s", CHANNEL_UPDATE["channel"])
+    return True
+
+
 async def apply() -> dict:
-    """Ishga tushganda: bir martalik narx yangilanishi (bo'lsa) va bazadagi narxlarni settings ga qo'yish."""
+    """Ishga tushganda: bir martalik narx va kanal yangilanishlari (bo'lsa) va bazadagi narxlarni settings ga qo'yish."""
     try:
         await price_update()
     except Exception:
         log.exception("Narx yangilanishini qo'llab bo'lmadi")
+    try:
+        await channel_update()
+    except Exception:
+        log.exception("Kanal yangilanishini qo'llab bo'lmadi")
     cfg = await config()
     _apply(cfg)
     return cfg

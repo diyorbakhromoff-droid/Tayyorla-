@@ -436,7 +436,7 @@ async def site_free(cb: CallbackQuery, site_id: int):
         return await cb.answer()
     if why["code"] == "daily_limit":
         return await cb.answer(tr(lang, "bot.free_limit", n=why["limit"]), show_alert=True)
-    text = tr(lang, "bot.free_ref", have=why["have"], need=why["need"]) if why["code"] == "need_ref" else tr(lang, "bot.free_sub")
+    text = tr(lang, "bot.free_ref", have=why["have"], need=why["need"]) if why["code"] == "need_ref" else tr(lang, "bot.free_sub", channels=settings.channel_names)
     await cb.message.answer(text, reply_markup=kb.free_gate(site_id, why, lang))
     await cb.answer()
 

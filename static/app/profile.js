@@ -31,7 +31,7 @@
           <button type="button" data-go="language"><span class="ic">${icon("globe", "s")}</span><span class="t"><b>${esc(T("pr.app_lang"))}</b><small>${esc(langName(App.lang))}</small></span>${icon("chev", "s chev")}</button>
           <button type="button" id="cardLang"><span class="ic">Aa</span><span class="t"><b>${esc(T("pr.card_lang"))}</b><small>${esc(cardLang === "auto" ? T("pr.card_auto") : langName(cardLang))}</small></span>${icon("chev", "s chev")}</button>
           <button type="button" data-go="wallet"><span class="ic">${icon("wallet", "s")}</span><span class="t"><b>${esc(T("pr.history"))}</b><small>${esc(T("pr.history_s"))}</small></span>${icon("chev", "s chev")}</button>
-          <button type="button" id="channel"><span class="ic">${icon("channel", "s")}</span><span class="t"><b>${esc(T("pr.channel"))}</b><small>${esc(T("pr.channel_s"))}</small></span><span class="badge solid">${esc(T("pr.subscribe"))}</span></button>
+          ${App.channels(me).map((x) => `<button type="button" data-ch="${esc(x.url)}"><span class="ic">${icon("channel", "s")}</span><span class="t"><b>${esc(x.name || T("pr.channel"))}</b><small>${esc(T("pr.channel_s"))}</small></span><span class="badge solid">${esc(T("pr.subscribe"))}</span></button>`).join("")}
           <button type="button" id="help"><span class="ic">${icon("help", "s")}</span><span class="t"><b>${esc(T("pr.help"))}</b><small>${esc(T("pr.help_s"))}</small></span>${icon("chev", "s chev")}</button>
           <button type="button" id="legal"><span class="ic">${icon("help", "s")}</span><span class="t"><b>${esc(T("pr.legal"))}</b><small>${esc(T("pr.legal_s"))}</small></span>${icon("chev", "s chev")}</button>
           ${me.admin ? `<button type="button" data-go="admin"><span class="ic">${icon("sliders", "s")}</span><span class="t"><b>${esc(T("pr.admin"))}</b><small>${esc(T("pr.admin_s"))}</small></span>${icon("chev", "s chev")}</button>` : ""}
@@ -44,7 +44,7 @@
     $("#invite").onclick = () => { haptic(); App.shareUrl(me.ref_link, T("ref.share_text")); };
     $$("[data-go]", el).forEach((b) => (b.onclick = () => { haptic(); App.go(b.dataset.go); }));
     $("#cardLang").onclick = () => { haptic(); cardLangSheet(); };
-    $("#channel").onclick = () => App.openLink(me.channel || S.vm.channel);
+    App.bindChannels(el);
     $("#help").onclick = () => App.openLink(`https://t.me/${S.vm.bot}?start=help`);
     $("#legal").onclick = () => {
       haptic();

@@ -1598,8 +1598,8 @@
       const f = d.free || {}, any = ["video", "standart", "premium", "vip"].some((k) => d.prices[k] === 0);
       return `<section class="blk"><div class="bh"><h2>Bepul rejim</h2>${tag(any ? "Bepul narxlar bor" : "Hamma narx pullik", any ? "good" : "")}</div>
         <div class="form"><div class="fields">
-          <label class="f">Obuna kanali<input class="in" id="fr-channel" value="${esc(f.channel || "")}" placeholder="@kanalingiz">
-            <small>bepul olish uchun shu kanalga obuna so'raladi. Bot kanalda admin bo'lishi shart. Bo'sh — obuna so'ralmaydi</small></label>
+          <label class="f">Obuna kanallari<input class="in" id="fr-channel" value="${esc((f.channel || "").split(",").join(", "))}" placeholder="@kanalingiz, @tayyorlaai">
+            <small>vergul bilan bir nechta: birinchisi tugmalarda birinchi turadi, hammasiga obuna shart. Bot har birida admin bo'lishi kerak. Bo'sh — obuna so'ralmaydi</small></label>
           <label class="f">Kuniga bepul saytlar<input class="in" type="number" min="0" max="20" id="fr-sites" value="${f.sites_per_day ?? 2}"><small>narxi 0 bo'lgan tariflarda, bir kishiga</small></label>
           <label class="f">Kuniga bepul videolar<input class="in" type="number" min="0" max="20" id="fr-videos" value="${f.videos_per_day ?? 2}"><small>bir kishiga; video narxi 0 bo'lsa, shundan keyin ertangi kun</small></label>
           <label class="f">Taklif qilinadigan do'stlar<input class="in" type="number" min="0" max="10" id="fr-refs" value="${f.refs ?? 0}"><small>bepul olish uchun kerak; do'st havola orqali botga kirib START bosadi. 0 — shart emas</small></label>

@@ -76,7 +76,7 @@ async def video_meta(lang: str = "uz"):
         "topup_min": settings.topup_min, "topup_max": 10_000_000, "click": settings.click_on,
         "card": receipt.enabled(await receipt.config()),
         "packages": [{"size": n, "price": p} for n, p in settings.packages],
-        "channel": settings.channel_link, "channel_name": settings.channel_username, "bot": settings.bot_username,
+        "channel": settings.channel_link, "channels": settings.channel_links, "channel_name": settings.channel_username, "bot": settings.bot_username,
         "seconds": settings.video_seconds, "event_names": i18n.card(lang)["events"],
     }
 
@@ -186,7 +186,7 @@ async def create_video(body: VideoIn, x_init_data: str = Header("")):
             RenderJob.owner_id == uid, RenderJob.hash.in_((h_free, h_paid)),
             RenderJob.status.in_(("queued", "rendering", "awaiting_payment"))).order_by(RenderJob.id.desc()))).scalars().first()
         if pending:
-            out = {"status": pending.status, "job": pending.id, "charge": pending.charge, "channel": settings.channel_link,
+            out = {"status": pending.status, "job": pending.id, "charge": pending.charge, "channel": settings.channel_link, "channels": settings.channel_links,
                    "need_sub": pending.free and bool(settings.channel_username), "subscribed": True,
                    "site": (await s.get(Site, pending.site_id)).slug if pending.site_id else site.slug,
                    "quota": await billing.quota(s, user)}
@@ -240,7 +240,7 @@ async def create_video(body: VideoIn, x_init_data: str = Header("")):
     need_sub = job.free and bool(settings.channel_username)
     subscribed = await videobot.is_subscribed(videobot.BOT, uid) if need_sub and videobot.BOT else True
     return {"status": "queued", "job": job.id, "site": site.slug, "charge": kind, "position": await videobot.queue_position(job.id),
-            "need_sub": need_sub, "subscribed": subscribed, "channel": settings.channel_link, "quota": q}
+            "need_sub": need_sub, "subscribed": subscribed, "channel": settings.channel_link, "channels": settings.channel_links, "quota": q}
 
 
 def _job_out(job: RenderJob) -> dict:
@@ -272,6 +272,7 @@ async def video_status(job_id: int, x_init_data: str = Header("")):
     out["need_sub"] = need_sub
     out["subscribed"] = await videobot.is_subscribed(videobot.BOT, uid) if need_sub and videobot.BOT else True
     out["channel"] = settings.channel_link
+    out["channels"] = settings.channel_links
     return out
 
 
@@ -284,7 +285,7 @@ async def video_claim(job_id: int, x_init_data: str = Header("")):
     if job.status != "done":
         return {"delivered": False, "status": job.status}
     if job.free and videobot.BOT and not await videobot.is_subscribed(videobot.BOT, uid):
-        return {"delivered": False, "need_sub": True, "channel": settings.channel_link}
+        return {"delivered": False, "need_sub": True, "channel": settings.channel_link, "channels": settings.channel_links}
     ok = await videobot.send_video(videobot.BOT, job) if videobot.BOT else False
     return {"delivered": ok}
 

@@ -2075,17 +2075,17 @@ async def pricing_backfill(body: BackfillIn, uid: int = Depends(admin_uid)):
 @router.post("/pricing")
 async def pricing_save(body: dict, uid: int = Depends(admin_uid)):
     from . import pricing
-    old_channel = settings.channel_username
+    old_channels = settings.channels
     try:
         free = body.get("free") if isinstance(body, dict) else None
         if isinstance(free, dict):
-            channel = pricing.channel_of(free.get("channel"))
-            if channel and channel != old_channel and (problem := await videobot.channel_problem(channel)):
-                raise HTTPException(400, problem)
+            for channel in filter(None, pricing.channels_of(free.get("channel")).split(",")):
+                if channel not in old_channels and (problem := await videobot.channel_problem(channel)):
+                    raise HTTPException(400, problem)
         cfg = await pricing.save(body)
     except pricing.PriceError as e:
         raise HTTPException(400, str(e))
-    if settings.channel_username != old_channel:  # yangi kanal: eski obuna natijalari va obunachilar soni yaroqsiz
+    if settings.channels != old_channels:  # yangi kanal: eski obuna natijalari va obunachilar soni yaroqsiz
         videobot._SUBSCRIBED.clear()
         _CHANNEL.update(at=0, n=None)
     return {**cfg, "packs_public": pricing.packs_public(cfg), "stats": await pricing.stats(),

@@ -200,7 +200,7 @@ async def main():
         j.status, j.file_path = "done", str(fake)
         await s.commit()
     await videobot.deliver(bot, j)
-    assert "kanaliga obuna" in session.texts()[-1]
+    assert "obuna bo‘ling: @tayyorlaai" in session.texts()[-1]
     await click(f"vsub:{j.id}")
     assert session.last("AnswerCallbackQuery").show_alert, "obunasiz video berilmaydi"
     SUBSCRIBED.add(501)

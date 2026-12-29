@@ -528,7 +528,7 @@
         <b>${done ? icon("check") : pct ? pct + "%" : icon("clock")}</b></div>`;
     };
     function draw() {
-      const j = job || { status: r0.status || "queued", progress: 0, position: r0.position || 0, need_sub: r0.need_sub, subscribed: r0.subscribed, channel: r0.channel };
+      const j = job || { status: r0.status || "queued", progress: 0, position: r0.position || 0, need_sub: r0.need_sub, subscribed: r0.subscribed, channel: r0.channel, channels: r0.channels };
       const st = j.status;
       const done = st === "done" && j.delivered;
       const pct = st === "done" ? 100 : st === "rendering" ? Math.max(3, Math.min(99, j.progress || 0)) : 0;
@@ -555,7 +555,7 @@
           <h1>${esc(title)}</h1><p>${esc(sub)}</p></div>
         ${showSteps && !done ? `<ol class="qsteps">${["q.step1", "q.step2", "q.step3"].map((k, i) => `<li class="${stepState(i)}"><span>${stepState(i) === "ok" ? icon("check", "xs") : ""}</span>${esc(T(k))}</li>`).join("")}</ol>` : ""}
         ${needSub ? `<section class="white-card"><div class="row"><span class="ic">${icon("channel")}</span><div><h2>${esc(T("q.sub_t"))}</h2><p>${esc(T("q.sub_s"))}</p></div></div>
-          <button type="button" class="btn" id="subBtn">${esc(T("q.sub_btn"))}</button>
+          ${App.channelButtons(App.channels(j), T("q.sub_btn"))}
           <button type="button" class="btn ghost" id="subCheck">${esc(T("q.sub_check"))}</button><small>${esc(T("q.sub_note"))}</small></section>` : ""}
         ${subOk ? `<section class="white-card"><div class="row"><span class="ic ok">${icon("check")}</span><div><h2>${esc(T("q.sub_ok"))}</h2><p>${esc(T("q.sub_ok_s"))}</p></div></div></section>` : ""}
         <div class="stack">
@@ -576,7 +576,7 @@
       on("shareBtn", (e) => shareVideo(j.id, e.currentTarget));
       on("againBtn", () => App.back());
       on("editBtn", () => App.back());
-      on("subBtn", () => { haptic(); App.openLink(j.channel || S.vm.channel); });
+      App.bindChannels(el);
       on("subCheck", (e) => { App.busy(e.currentTarget, true); tick(true); });
       on("guestsBtn", () => App.go("event", { slug: j.site || r0.site || slugOf(j) }));
       on("siteBtn", () => App.tab("sites", { fromEvent: j.site || r0.site || slugOf(j) }));

@@ -127,8 +127,9 @@ def free_gate(site_id: int, why: dict, lang: str = "uz") -> InlineKeyboardMarkup
     if why.get("code") == "need_ref":
         share = f"https://t.me/share/url?url={quote(why['link'], safe='')}&text={quote(tr(lang, 'ref.share_text'), safe='')}"
         kb.button(text=tr(lang, "bot.btn_invite"), url=share)
-    elif why.get("code") == "need_sub" and why.get("channel"):
-        kb.button(text=tr(lang, "bot.btn_channel"), url=why["channel"])
+    elif why.get("code") == "need_sub":
+        from ..videobot import channel_buttons
+        channel_buttons(kb)
     kb.button(text=tr(lang, "bot.btn_check"), callback_data=f"sfree:{site_id}")
     kb.button(text="⬅️ Orqaga", callback_data=f"site:{site_id}")
     kb.adjust(1)

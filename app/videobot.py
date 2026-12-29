@@ -34,27 +34,28 @@ async def user_lang(uid: int) -> str:
 
 
 async def is_subscribed(bot: Bot, uid: int) -> bool:
-    """Bepul videoni olish sharti: kanal a'zosi. Kanal sozlanmagan yoki tekshirib bo'lmasa — ruxsat."""
-    channel = settings.channel_username
-    if not channel:
+    """Bepul olish sharti: hamma obuna kanallarining a'zosi. Kanal sozlanmagan yoki tekshirib bo'lmasa — ruxsat."""
+    channels = settings.channels
+    if not channels:
         return True
     if _SUBSCRIBED.get(uid, 0) > time.time():
         return True
-    try:
-        m = await bot.get_chat_member(channel, uid)
-    except Exception as e:  # bot kanalda admin bo'lmasa a'zolikni ko'ra olmaydi
-        log.warning("Obunani tekshirib bo'lmadi (%s): %s", channel, e)
-        return True
-    ok = m.status in ("creator", "administrator", "member") or (m.status == "restricted" and getattr(m, "is_member", False))
-    if ok:
-        _SUBSCRIBED[uid] = time.time() + 600
-    return ok
+    for channel in channels:
+        try:
+            m = await bot.get_chat_member(channel, uid)
+        except Exception as e:  # bot kanalda admin bo'lmasa a'zolikni ko'ra olmaydi
+            log.warning("Obunani tekshirib bo'lmadi (%s): %s", channel, e)
+            continue
+        if not (m.status in ("creator", "administrator", "member") or (m.status == "restricted" and getattr(m, "is_member", False))):
+            return False
+    _SUBSCRIBED[uid] = time.time() + 600
+    return True
 
 
-async def channel_problem(channel: str) -> str | None:
+async def channel_problem(channel: str, bot: Bot | None = None) -> str | None:
     """Admin yangi obuna kanalini kiritganda: bot u yerda admin bo'lmasa a'zolikni ko'ra olmaydi va obuna tekshiruvi
     jimgina o'chib qoladi (is_subscribed — ruxsat). Muammo bo'lsa — tushunarli matn, hammasi joyida bo'lsa None."""
-    bot = BOT
+    bot = bot or BOT
     if not bot or not channel:
         return None
     try:
@@ -66,6 +67,25 @@ async def channel_problem(channel: str) -> str | None:
     return None
 
 
+async def check_channels(bot: Bot) -> list[str]:
+    """Ishga tushganda: bot har bir obuna kanalida admin ekanini tekshiradi. Bo'lmasa adminlarga botdan ogohlantirish —
+    aks holda o'sha kanalga obuna tekshirilmaydi (obunasiz ham bepul beriladi)."""
+    problems = [p for p in [await channel_problem(c, bot) for c in settings.channels] if p]
+    for admin_id in settings.admins if problems else ():
+        try:
+            await bot.send_message(admin_id, "⚠️ <b>Obuna tekshiruvi to'liq ishlamayapti</b>\n\n" + "\n".join(problems)
+                                   + "\n\nShu kanalga obunasiz ham bepul beriladi. Botni kanalga admin qilib qo'shing.")
+        except Exception:
+            log.warning("Kanal ogohlantirishini yuborib bo'lmadi: %s", admin_id)
+    return problems
+
+
+def channel_buttons(kb: InlineKeyboardBuilder) -> None:
+    """Har bir obuna kanali uchun tugma, tartib bilan («📢 @kanal»): qaysi kanalga obuna bo'lish kerakligi ko'rinib tursin."""
+    for x in settings.channel_links:
+        kb.button(text=f"📢 {x['name']}", url=x["url"])
+
+
 def app_url(**params) -> str:
     q = "&".join(f"{k}={v}" for k, v in params.items() if v)
     return f"{settings.base_url}/app" + (f"?{q}" if q else "")
@@ -73,7 +93,7 @@ def app_url(**params) -> str:
 
 def sub_keyboard(job_id: int, lang: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    kb.button(text=tr(lang, "bot.btn_channel"), url=settings.channel_link)
+    channel_buttons(kb)
     kb.button(text=tr(lang, "bot.btn_subscribed"), callback_data=f"vsub:{job_id}")
     kb.adjust(1)
     return kb.as_markup()
@@ -164,7 +184,7 @@ async def deliver(bot: Bot, job: RenderJob) -> None:
     lang = await user_lang(job.owner_id)
     if job.free and not job.guest_id and not await is_subscribed(bot, job.owner_id):
         try:
-            await bot.send_message(job.owner_id, tr(lang, "bot.v_ready_sub", channel=settings.channel_username),
+            await bot.send_message(job.owner_id, tr(lang, "bot.v_ready_sub", channel=settings.channel_names),
                                    reply_markup=sub_keyboard(job.id, lang))
         except Exception:
             log.exception("Obuna xabarini yuborib bo'lmadi")

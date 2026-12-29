@@ -45,6 +45,7 @@ def sign(user: dict, token="123456:TEST") -> str:
     return urlencode(pairs)
 
 SUBSCRIBED: set[int] = set()
+NOT_IN: set[tuple[str, int]] = set()  # (kanal, foydalanuvchi): shu kanalga obuna emas
 BOT_ADMIN_IN: set[str] = set()  # kanallar: bot shu yerda admin
 
 
@@ -65,7 +66,8 @@ class FakeSession(BaseSession):
                 if method.chat_id not in BOT_ADMIN_IN:
                     raise RuntimeError("chat not found")
                 return ChatMemberAdministrator.model_construct(user=u, status="administrator")
-            return ChatMemberMember(user=u) if method.user_id in SUBSCRIBED else ChatMemberLeft(user=u)
+            ok = method.user_id in SUBSCRIBED and (method.chat_id, method.user_id) not in NOT_IN
+            return ChatMemberMember(user=u) if ok else ChatMemberLeft(user=u)
         return True
 
     async def stream_content(self, *a, **k):
@@ -166,7 +168,8 @@ async def main():
     assert st == 403 and d["code"] == "need_ref" and d["have"] == 0 and d["need"] == 1 and d["link"].endswith("start=ref_501"), d
     await mk_user(601, ref="ref_501")  # do'st havola orqali botga kirdi
     st, d = await code(videoapi.pay_site_from_balance(s1.slug, U))
-    assert st == 403 and d == {"code": "need_sub", "channel": "https://t.me/diyor_kanal"}, d
+    assert st == 403 and d["code"] == "need_sub" and d["channel"] == "https://t.me/diyor_kanal", d
+    assert d["channels"] == [{"name": "@diyor_kanal", "url": "https://t.me/diyor_kanal"}], d
     SUBSCRIBED.add(501)
     st, d = await code(videoapi.pay_site_from_balance(s1.slug, U))
     assert st == 200 and d["free"], d
@@ -199,7 +202,7 @@ async def main():
     await mk_user(602, ref="ref_502")
     await click(f"sfree:{b1.id}", 502)
     m = session.last("SendMessage")
-    assert "kanalimizga obuna" in m.text and any(b.url == "https://t.me/diyor_kanal" for row in m.reply_markup.inline_keyboard for b in row)
+    assert "obuna bo‘ling:</b> @diyor_kanal" in m.text and any(b.url == "https://t.me/diyor_kanal" for row in m.reply_markup.inline_keyboard for b in row)
     SUBSCRIBED.add(502)
     await click(f"sfree:{b1.id}", 502)
     assert "Sayt faollashtirildi" in session.last("SendMessage").text and (await status_of(b1.id))[0] == "paid"
@@ -233,6 +236,46 @@ async def main():
     # --- oferta: bepul narxlar va shartlar
     page = await legal.oferta()
     assert "bepul" in page and "Bepul tariflar sharti" in page and "@diyor_kanal" in page and "1 ta do‘stni" in page
+
+    # --- ikki kanal: egasining kanali birinchi, hammasiga obuna shart
+    assert pricing.channels_of("@diyor_kanal, t.me/tayyorlaai @diyor_kanal") == "@diyor_kanal,@tayyorlaai"
+    two = {**full, "free": {**full["free"], "channel": "@diyor_kanal, @tayyorlaai"}}
+    st, d = await code(admin.pricing_save(two, uid=999))
+    assert st == 400 and "@tayyorlaai" in d, "yangi kanalda bot admin emas — saqlanmaydi"
+    BOT_ADMIN_IN.add("@tayyorlaai")
+    st, out = await code(admin.pricing_save(two, uid=999))
+    assert st == 200 and out["free"]["channel"] == "@diyor_kanal,@tayyorlaai", out
+    assert settings.channels == ["@diyor_kanal", "@tayyorlaai"] and settings.channel_username == "@diyor_kanal"
+    assert [x["name"] for x in settings.channel_links] == ["@diyor_kanal", "@tayyorlaai"]
+    await mk_user(504)
+    await mk_user(604, ref="ref_504")
+    SUBSCRIBED.add(504)
+    NOT_IN.add(("@tayyorlaai", 504))  # birinchisiga obuna, ikkinchisiga emas
+    two_site = await mk_site(504)
+    U4 = sign({"id": 504, "first_name": "Sardor", "language_code": "uz"})
+    st, d = await code(videoapi.pay_site_from_balance(two_site.slug, U4))
+    assert st == 403 and d["code"] == "need_sub" and [x["name"] for x in d["channels"]] == ["@diyor_kanal", "@tayyorlaai"], d
+    NOT_IN.discard(("@tayyorlaai", 504))
+    assert (await code(videoapi.pay_site_from_balance(two_site.slug, U4)))[0] == 200, "ikkalasiga obuna — ochildi"
+    kb = videobot.sub_keyboard(1, "uz")
+    assert [b.text for row in kb.inline_keyboard for b in row][:2] == ["📢 @diyor_kanal", "📢 @tayyorlaai"]
+    gate = keyboards.free_gate(1, {"code": "need_sub"}, "uz")
+    assert [b.url for row in gate.inline_keyboard for b in row][:2] == ["https://t.me/diyor_kanal", "https://t.me/tayyorlaai"]
+    assert "@diyor_kanal va @tayyorlaai kanallariga" in await legal.oferta()
+
+    # --- bot kanalda admin bo'lmasa — adminlarga ogohlantirish (aks holda obunasiz ham o'tadi)
+    BOT_ADMIN_IN.discard("@tayyorlaai")
+    n = len(session.calls)
+    assert await videobot.check_channels(bot) and any(getattr(m, "chat_id", None) == 999 and "@tayyorlaai" in m.text
+                                                      for _, m in session.calls[n:] if hasattr(m, "text"))
+
+    # --- bir martalik kanal yangilanishi: egasining kanali + Tayyorla, bir marta; keyin admin o'zgartirgani qoladi
+    assert await pricing.channel_update()
+    assert settings.channels == ["@uchinchishaxs_blog", "@tayyorlaai"] and (await pricing.config())["free"]["refs"] == 1
+    assert not await pricing.channel_update()
+    await pricing.save({**(await pricing.config()), "free": {**(await pricing.config())["free"], "channel": "@diyor_kanal"}})
+    await pricing.apply()
+    assert settings.channels == ["@diyor_kanal"], "ikkinchi ishga tushishda qayta qo'llanmaydi"
     print("✅ Bepul rejim tekshiruvi o'tdi")
 
 

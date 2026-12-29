@@ -47,7 +47,7 @@ async def activate_site(s: AsyncSession, site: Site, bot=None) -> dict | None:
     if bot and settings.channel_username:
         from .videobot import is_subscribed
         if not await is_subscribed(bot, uid):
-            return {"code": "need_sub", "channel": settings.channel_link}
+            return {"code": "need_sub", "channel": settings.channel_link, "channels": settings.channel_links}
     limit = settings.free_sites_per_day
     if await sites_today(s, uid) >= limit:
         return {"code": "daily_limit", "what": "sites", "limit": limit}

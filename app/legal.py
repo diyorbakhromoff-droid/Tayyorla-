@@ -45,8 +45,8 @@ def _price(n: int) -> str:
 def _free_terms() -> str:
     """Bepul tariflar sharti (narxi 0 qilingan sayt tariflari va video: app/freeplan.py)."""
     parts = []
-    if settings.channel_username:
-        parts.append(f"{settings.channel_username} kanaliga obuna bo‘lish")
+    if settings.channels:
+        parts.append(f"{' va '.join(settings.channels)} kanal{'lar' if len(settings.channels) > 1 else ''}iga obuna bo‘lish")
     if settings.free_refs:
         parts.append(f"{settings.free_refs} ta do‘stni taklif qilish (do‘st havola orqali botga kirib START bosadi)")
     parts.append(f"kuniga {settings.free_sites_per_day} tagacha sayt va {settings.free_videos_per_day} tagacha video")

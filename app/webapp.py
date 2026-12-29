@@ -396,6 +396,7 @@ async def me(x_init_data: str = Header("")):
         "balance": u.balance, "bonus": u.bonus_videos, "quota": quota, "videos": n_videos,
         "ref_link": f"https://t.me/{settings.bot_username}?start=ref_{uid}",
         "channel": settings.channel_link,
+        "channels": settings.channel_links,  # obuna kanallari tartib bilan (hammasiga obuna shart)
         "free_sites": settings.free_sites_per_day,  # bepul rejim: kuniga nechta sayt (do'st sharti quota da)
         "onboarded": prof is not None,
         "relations": prof.relations if prof else [],

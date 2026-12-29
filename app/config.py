@@ -99,17 +99,38 @@ class Settings(BaseSettings):
         return {int(x) for x in self.admin_ids.replace(" ", "").split(",") if x}
 
     @property
+    def channels(self) -> list[str]:
+        """Obuna kanallari tartib bilan: channel_id da vergul bilan bir nechta bo'lishi mumkin («@a,@b»).
+        Bepul olish uchun hammasiga obuna shart; tugmalar shu tartibda chiqadi."""
+        out: list[str] = []
+        for c in self.channel_id.replace(" ", ",").split(","):
+            c = c.strip()
+            for prefix in ("https://t.me/", "http://t.me/", "t.me/"):
+                if c.startswith(prefix):
+                    c = "@" + c[len(prefix):].strip("/")
+            if c and c not in out:
+                out.append(c)
+        return out
+
+    @property
     def channel_username(self) -> str:
-        c = self.channel_id.strip()
-        for prefix in ("https://t.me/", "http://t.me/", "t.me/"):
-            if c.startswith(prefix):
-                c = "@" + c[len(prefix):].strip("/")
-        return c
+        """Birinchi kanal (bitta kanal kerak bo'lgan joylar: obunachilar soni, matnlar)."""
+        ch = self.channels
+        return ch[0] if ch else ""
 
     @property
     def channel_link(self) -> str:
         c = self.channel_username
         return f"https://t.me/{c.lstrip('@')}" if c.startswith("@") else ""
+
+    @property
+    def channel_links(self) -> list[dict]:
+        """Ilova va bot tugmalari uchun: [{"name": "@a", "url": "https://t.me/a"}, ...] — tartib bilan."""
+        return [{"name": c, "url": f"https://t.me/{c.lstrip('@')}"} for c in self.channels if c.startswith("@")]
+
+    @property
+    def channel_names(self) -> str:
+        return ", ".join(self.channels)
 
     @property
     def topups(self) -> list[int]:
