@@ -51,6 +51,21 @@ async def is_subscribed(bot: Bot, uid: int) -> bool:
     return ok
 
 
+async def channel_problem(channel: str) -> str | None:
+    """Admin yangi obuna kanalini kiritganda: bot u yerda admin bo'lmasa a'zolikni ko'ra olmaydi va obuna tekshiruvi
+    jimgina o'chib qoladi (is_subscribed — ruxsat). Muammo bo'lsa — tushunarli matn, hammasi joyida bo'lsa None."""
+    bot = BOT
+    if not bot or not channel:
+        return None
+    try:
+        m = await bot.get_chat_member(channel, bot.id)
+    except Exception:
+        return f"{channel} kanali topilmadi yoki bot unga qo'shilmagan. Botni kanalga admin qilib qo'shing, keyin saqlang."
+    if m.status not in ("administrator", "creator"):
+        return f"Bot {channel} kanalida admin emas. Botni kanalga admin qilib qo'shing, keyin saqlang."
+    return None
+
+
 def app_url(**params) -> str:
     q = "&".join(f"{k}={v}" for k, v in params.items() if v)
     return f"{settings.base_url}/app" + (f"?{q}" if q else "")

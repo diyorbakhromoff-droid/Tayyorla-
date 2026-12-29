@@ -21,10 +21,10 @@
         <section class="wallet">
           <div><span class="l">${esc(T("pr.free_today"))}</span><b>${left} <small>${esc(T("pr.of", { n: per }))}</small></b>
             <span class="bars">${Array.from({ length: per }, (_, i) => `<i class="${i < left ? "on" : ""}"></i>`).join("")}</span>
-            <span class="tiny">${esc(q.bonus ? T("pr.bonus", { n: q.bonus }) : T("pr.reset"))}</span></div>
+            <span class="tiny">${esc(q.locked ? T("ed.q_locked", { have: q.refs || 0, need: q.refs_need || 1 }) : q.bonus ? T("pr.bonus", { n: q.bonus }) : T("pr.reset"))}</span></div>
           <div class="dark"><span class="l">${esc(T("pr.balance"))}</span><b>${esc(App.fmtNum(q.balance || 0))} <small>${esc(T("sum"))}</small></b>
             <button type="button" class="btn gold xs" id="topup" style="margin-top:auto">${esc(T("pr.topup"))}</button></div></section>
-        <p class="hint">${esc(T("pr.price_note", { sum: money(q.price || S.vm.price) }))}</p>
+        <p class="hint">${esc(q.price === 0 ? T("pr.price_note_free", { n: per }) : T("pr.price_note", { sum: money(q.price || S.vm.price) }))}</p>
         <button type="button" class="banner" id="invite">${icon("gift")}<span><b>${esc(T("pr.invite_t"))}</b>${esc(T("pr.invite_s"))}</span>${icon("share")}</button>
         <nav class="menu">
           <button type="button" data-go="people"><span class="ic">${icon("users", "s")}</span><span class="t"><b>${esc(T("pr.people"))}</b><small>${esc(T("pr.people_n", { n: (me.people || []).length }))}</small></span>${icon("chev", "s chev")}</button>

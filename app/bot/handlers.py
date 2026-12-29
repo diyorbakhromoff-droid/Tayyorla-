@@ -247,7 +247,8 @@ async def oferta_cmd(message: Message):
 @router.message(Command("help"))
 async def help_cmd(message: Message):
     lang = await user_lang(message.from_user.id)
-    await message.answer(tr(lang, "bot.help", free=settings.free_videos_per_day, price=kb.money(settings.video_price)))
+    await message.answer(tr(lang, "bot.help" if settings.video_price else "bot.help_free", free=settings.free_videos_per_day,
+                            price=kb.price_text(settings.video_price)))
 
 
 @router.callback_query(F.data.startswith("cat:"))
@@ -603,6 +604,9 @@ async def buy(cb: CallbackQuery):
     site = await load_site(int(cb.data.split(":")[1]), cb.from_user.id)
     if not site:
         return await cb.answer()
+    if not site_price(site.config):  # bepul tarif — to'lov o'rniga shartlar tekshiriladi
+        from .money import site_free
+        return await site_free(cb, site.id)
     async with Session() as s:
         u = await s.get(User, cb.from_user.id)
     balance = u.balance if u else 0

@@ -11,7 +11,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from .. import billing, payflow, receipt, videobot
+from .. import billing, freeplan, payflow, receipt, videobot
 from ..catalog import site_price, site_title
 from ..config import settings
 from sqlalchemy import func, select, update
@@ -378,6 +378,8 @@ async def site_click(cb: CallbackQuery):
             return await cb.answer()
         if site.paid:
             return await cb.answer("✅")
+        if not site_price(site.config):  # tarif bepul qilingan (eski xabardagi tugma)
+            return await site_free(cb, site_id)
         user = await s.get(User, cb.from_user.id)
         amount = max(1000, site_price(site.config) - (user.balance if user else 0))
         p = Payment(user_id=cb.from_user.id, amount=amount, site_id=site.id, purpose="site")
@@ -409,6 +411,36 @@ async def pay_why(cb: CallbackQuery):
     await cb.answer()
 
 
+@router.callback_query(F.data.startswith("sfree:"))
+async def site_free_cb(cb: CallbackQuery):
+    await site_free(cb, int(cb.data.split(":")[1]))
+
+
+async def site_free(cb: CallbackQuery, site_id: int):
+    """Bepul tarifdagi saytni faollashtirish: do'st taklifi, kanal obunasi va kunlik limit (app/freeplan.py)."""
+    lang = await videobot.user_lang(cb.from_user.id)
+    async with Session() as s:
+        site = await s.get(Site, site_id)
+        if not site or site.owner_id != cb.from_user.id:
+            return await cb.answer()
+        if site.paid:
+            return await cb.answer("✅")
+        why = await freeplan.activate_site(s, site, cb.bot)
+        if why:
+            await s.rollback()
+        else:
+            await s.commit()
+    if why is None:
+        await cb.message.answer(tr(lang, "bot.site_paid", url=site.url), reply_markup=kb.site_actions(site))
+        log.info("Sayt bepul faollashtirildi: %s (%s)", site.slug, site_title(site.config))
+        return await cb.answer()
+    if why["code"] == "daily_limit":
+        return await cb.answer(tr(lang, "bot.free_limit", n=why["limit"]), show_alert=True)
+    text = tr(lang, "bot.free_ref", have=why["have"], need=why["need"]) if why["code"] == "need_ref" else tr(lang, "bot.free_sub")
+    await cb.message.answer(text, reply_markup=kb.free_gate(site_id, why, lang))
+    await cb.answer()
+
+
 @router.callback_query(F.data.startswith("sbal:"))
 async def site_from_balance(cb: CallbackQuery):
     """Saytni balansdan to'lash (bot ichida)."""
@@ -420,6 +452,8 @@ async def site_from_balance(cb: CallbackQuery):
             return await cb.answer()
         if site.paid:
             return await cb.answer("✅")
+        if not site_price(site.config):
+            return await site_free(cb, site_id)
         if not await billing.spend(s, cb.from_user.id, site_price(site.config), "site", f"site:{site.slug}"):
             return await cb.answer(tr(lang, "bot.no_balance"), show_alert=True)
         site.status = "paid"

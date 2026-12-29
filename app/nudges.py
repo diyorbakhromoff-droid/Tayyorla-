@@ -332,7 +332,7 @@ async def collect(s, cfg: dict, now: datetime) -> list[Job]:
                 price = site_price(cfg_s)
             except Exception:
                 price = 0
-            ctx = {"title": tpl.get("name") or "Sayt", "price": money(price) if price else ""}
+            ctx = {"title": tpl.get("name") or "Sayt", "price": money(price) if price else "bepul"}
             plan(uid, "site", f"site:{site.id}", site.created_at,
                  lambda i, st, ctx=ctx, uid=uid, site=site: Job(uid, "site", i, f"site:{site.id}", st["text"], st["button"],
                                                                app_url("tab=sites&mine=1"), ctx),

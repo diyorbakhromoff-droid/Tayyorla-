@@ -1541,8 +1541,8 @@
           «Ochdi» — chegirma xabaridagi tugmani bosgan yoki ilovada bo'lgan; «To'ladi» — pul tushgan yoki chegirmada sotib olgan. Keyingi qadamga yetgan odam oldingilaridan ham o'tgan hisoblanadi.
           ${fu.since ? `Tugma bosilishi <b>${dt(fu.since)}</b> dan beri yoziladi.` : ""}${fu.ab && fu.ab.since ? ` A/B <b>${dt(fu.ab.since)}</b> da yoqilgan.` : ""}</p></section>`;
     };
-    const P = [["song", "Qo'shiq (1 ta)", "so'm"], ["video", "Video taklifnoma", "bepul limitdan keyin"],
-      ["standart", "Sayt — Standart", ""], ["premium", "Sayt — Premium", ""], ["vip", "Sayt — VIP", ""]];
+    const P = [["song", "Qo'shiq (1 ta)", "so'm · doim pullik"], ["video", "Video taklifnoma", "bepul limitdan keyin · 0 — bepul"],
+      ["standart", "Sayt — Standart", "0 — bepul"], ["premium", "Sayt — Premium", "0 — bepul"], ["vip", "Sayt — VIP", "0 — bepul"]];
     // saqlangan holat (A/B va aksiya qachon yoqilayotganini bilish uchun). Muddati o'tgan aksiya formada o'chiq ko'rinadi —
     // boshqa narxni saqlaganda u bilmasdan qayta yoqilib ketmasin
     const formSale = () => { d.sale0 = d.sale; if (d.sale.on && !d.sale_active) d.sale = { ...d.sale, on: false }; };
@@ -1593,6 +1593,19 @@
         </div>
         <div class="kpis pr-kpi">${kpis.join("")}</div></section>`;
     };
+    // «Bepul rejim»: narxi 0 qilingan sayt tariflari va video shu shartlar bilan beriladi (app/freeplan.py)
+    const freeBlock = () => {
+      const f = d.free || {}, any = ["video", "standart", "premium", "vip"].some((k) => d.prices[k] === 0);
+      return `<section class="blk"><div class="bh"><h2>Bepul rejim</h2>${tag(any ? "Bepul narxlar bor" : "Hamma narx pullik", any ? "good" : "")}</div>
+        <div class="form"><div class="fields">
+          <label class="f">Obuna kanali<input class="in" id="fr-channel" value="${esc(f.channel || "")}" placeholder="@kanalingiz">
+            <small>bepul olish uchun shu kanalga obuna so'raladi. Bot kanalda admin bo'lishi shart. Bo'sh — obuna so'ralmaydi</small></label>
+          <label class="f">Kuniga bepul saytlar<input class="in" type="number" min="0" max="20" id="fr-sites" value="${f.sites_per_day ?? 2}"><small>narxi 0 bo'lgan tariflarda, bir kishiga</small></label>
+          <label class="f">Kuniga bepul videolar<input class="in" type="number" min="0" max="20" id="fr-videos" value="${f.videos_per_day ?? 2}"><small>bir kishiga; video narxi 0 bo'lsa, shundan keyin ertangi kun</small></label>
+          <label class="f">Taklif qilinadigan do'stlar<input class="in" type="number" min="0" max="10" id="fr-refs" value="${f.refs ?? 0}"><small>bepul olish uchun kerak; do'st havola orqali botga kirib START bosadi. 0 — shart emas</small></label>
+        </div>
+        <p class="muted" style="font-size:12.5px">Do'st sharti bir marta bajariladi: kerakli sondagi do'stni taklif qilgan odamga bepul rejim doim ochiq, faqat kunlik limit bor. Qo'shiq doim pullik.</p></div></section>`;
+    };
     const draw = () => {
       const one = d.prices.song, st = d.stats, bf = d.backfill || {};
       const sold = st.packs_sold || {};
@@ -1602,7 +1615,8 @@
           <button type="button" class="btn primary" id="pr-save">Saqlash</button></div>
         ${saleBlock(one)}
         <section class="blk"><div class="bh"><h2>Asosiy narxlar</h2></div>
-          <div class="form"><div class="fields">${P.map(([k, l, h]) => `<label class="f">${l}<input class="in" type="number" min="1000" step="100" data-price="${k}" value="${d.prices[k]}">${h ? `<small>${h}</small>` : ""}</label>`).join("")}</div></div></section>
+          <div class="form"><div class="fields">${P.map(([k, l, h]) => `<label class="f">${l}${d.prices[k] === 0 ? ` ${tag("Bepul", "good")}` : ""}<input class="in" type="number" min="${k === "song" ? 1000 : 0}" step="100" data-price="${k}" value="${d.prices[k]}">${h ? `<small>${h}</small>` : ""}</label>`).join("")}</div></div></section>
+        ${freeBlock()}
         <section class="blk"><div class="bh"><h2>Qo'shiq paketlari</h2><span class="sub">«Har biri» va tejash foizi o'zi hisoblanadi</span></div>
           ${table(["Soni", ">Narxi, so'm", ">Har biri", ">Tejash", "Belgi", "Holat", ">Sotildi", ""], d.packs.map((x, i) => {
             const e = each(x, one);
@@ -1720,7 +1734,7 @@
             + (turned ? "\n\nAksiya turi o'zgaryapti — yangi aksiya boshlanadi, hisob yangidan." : ""))) { btn.disabled = false; return; }
           if (!sl.on && d.sale_active && !confirm("Aksiya to'xtatilsinmi? Ilovada narx darhol oddiy narxga qaytadi."
             + (d.sale0.mode === "plus" ? " Berilgan bepul qo'shiqlar mijozlarda qoladi." : ""))) { btn.disabled = false; return; }
-          const r = await api("/api/admin/pricing", { prices: d.prices, packs: d.packs, promo: d.promo, ab: d.ab, sale: d.sale });
+          const r = await api("/api/admin/pricing", { prices: d.prices, packs: d.packs, promo: d.promo, ab: d.ab, sale: d.sale, free: d.free });
           d = { ...d, ...r, ab0: r.ab, saleIn: "" }; formSale(); toast("Saqlandi — yangi narxlar ishlayapti"); draw();
         }
         catch (err) { toast(err.message, true); btn.disabled = false; }
@@ -1728,6 +1742,8 @@
     };
     const read = () => {
       $$("[data-price]").forEach((x) => (d.prices[x.dataset.price] = +x.value || 0));
+      d.free = { channel: $("#fr-channel").value.trim(), sites_per_day: +$("#fr-sites").value || 0,
+        videos_per_day: +$("#fr-videos").value || 0, refs: +$("#fr-refs").value || 0 };
       $$("tr[data-i]").forEach((tr) => {
         const x = d.packs[+tr.dataset.i];
         x.n = +$("[data-k=n]", tr).value || 0; x.price = +$("[data-k=price]", tr).value || 0;

@@ -819,7 +819,7 @@ async def sales(frm: str | None = Query(None, alias="from"), to: str | None = No
             bucket["created"] += 1
             if status == "paid":
                 bucket["paid"] += 1
-                bucket["revenue"] += site_price(cfg)
+                bucket["revenue"] += 0 if cfg.get("free") else site_price(cfg)  # bepul faollashtirilgan sayt — tushumsiz
     top = []
     for tid, m in tpl.items():
         t = TEMPLATES.get(tid, {})
@@ -2075,9 +2075,18 @@ async def pricing_backfill(body: BackfillIn, uid: int = Depends(admin_uid)):
 @router.post("/pricing")
 async def pricing_save(body: dict, uid: int = Depends(admin_uid)):
     from . import pricing
+    old_channel = settings.channel_username
     try:
+        free = body.get("free") if isinstance(body, dict) else None
+        if isinstance(free, dict):
+            channel = pricing.channel_of(free.get("channel"))
+            if channel and channel != old_channel and (problem := await videobot.channel_problem(channel)):
+                raise HTTPException(400, problem)
         cfg = await pricing.save(body)
     except pricing.PriceError as e:
         raise HTTPException(400, str(e))
+    if settings.channel_username != old_channel:  # yangi kanal: eski obuna natijalari va obunachilar soni yaroqsiz
+        videobot._SUBSCRIBED.clear()
+        _CHANNEL.update(at=0, n=None)
     return {**cfg, "packs_public": pricing.packs_public(cfg), "stats": await pricing.stats(),
             "backfill": {**await pricing.backfill_state(), **await pricing.backfill_breakdown()}, **await _sale_info(cfg)}

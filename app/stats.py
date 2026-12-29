@@ -41,7 +41,7 @@ async def summary() -> dict:
     sites_out = {"total": len(real_sites), "today": sum(1 for x in real_sites if x[2] and x[2] >= today),
                  "paid": len(paid_sites), "by_section": dict(site_sections)}
     revenue = {"topups_total": sum(a for a, _ in approved), "topups_today": sum(a for a, d in approved if d and d >= today),
-               "sites_total": sum(site_price(c) for c in paid_sites)}
+               "sites_total": sum(site_price(c) for c in paid_sites if not c.get("free"))}
     conv = round(100 * len(payers & video_users) / len(video_users), 1) if video_users else 0.0
     return {"users": users, "videos": videos, "sites": sites_out, "revenue": revenue, "queue": queue,
             "video_to_paid_pct": conv}

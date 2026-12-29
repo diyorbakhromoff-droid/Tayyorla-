@@ -16,6 +16,7 @@
 
 import asyncio
 import logging
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -32,6 +33,15 @@ KEY = "pricing"
 # narx kaliti -> settings maydoni
 PRICE_KEYS = {"song": "song_price", "video": "video_price", "standart": "price_standart", "premium": "price_premium", "vip": "price_vip"}
 BASE = {k: getattr(settings, a) for k, a in PRICE_KEYS.items()}  # .env dagi boshlang'ich qiymatlar
+# Shu narxlarni 0 qilsa bo'ladi — mahsulot bepul (kanal obunasi, do'st taklifi va kunlik limit bilan: app/freeplan.py).
+# Qo'shiq doim pullik: xarajati katta.
+FREE_OK = {"video", "standart", "premium", "vip"}
+PRICE_NAMES = {"song": "Qo'shiq", "video": "Video", "standart": "Sayt — Standart", "premium": "Sayt — Premium", "vip": "Sayt — VIP"}
+# Bepul rejim shartlari: boshlang'ich qiymatlar .env dan (admin panelda saqlanmaguncha shu ishlaydi)
+FREE_BASE = {"channel": settings.channel_id, "sites_per_day": settings.free_sites_per_day,
+             "videos_per_day": settings.free_videos_per_day, "refs": settings.free_refs}
+FREE_ATTRS = {"channel": "channel_id", "sites_per_day": "free_sites_per_day", "videos_per_day": "free_videos_per_day", "refs": "free_refs"}
+CHANNEL_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{3,31}$")
 DEFAULT_PACKS = [
     {"n": 2, "price": 99000, "label": "", "on": True},
     {"n": 3, "price": 129000, "label": "Ommabop", "on": True},
@@ -74,7 +84,7 @@ def clean(raw: dict | None) -> dict:
     """Bazadagi (yoki admin yuborgan) qiymatni tekshirib, to'liq konfiguratsiyaga aylantiradi."""
     raw = raw or {}
     prices = {**BASE, **{k: v for k, v in (raw.get("prices") or {}).items() if k in PRICE_KEYS}}
-    prices = {k: _int(v, 1000, 10_000_000, k) for k, v in prices.items()}
+    prices = {k: _price(k, v) for k, v in prices.items()}
     packs, seen = [], set()
     for p in raw.get("packs", DEFAULT_PACKS) or []:
         n = _int(p.get("n"), 2, 50, "Paket soni")
@@ -104,7 +114,47 @@ def clean(raw: dict | None) -> dict:
             raise PriceError("Ikkinchi chegirma narxi qo'shiqning oddiy narxidan kichik bo'lishi kerak")
         if ab["price"] == promo["price"]:
             raise PriceError("Ikkinchi chegirma narxi birinchisidan farq qilsin")
-    return {"prices": prices, "packs": packs, "promo": promo, "ab": ab, "sale": _clean_sale(raw.get("sale"), prices["song"])}
+    return {"prices": prices, "packs": packs, "promo": promo, "ab": ab, "sale": _clean_sale(raw.get("sale"), prices["song"]),
+            "free": clean_free(raw.get("free"))}
+
+
+def _price(k: str, v) -> int:
+    name = PRICE_NAMES.get(k, k)
+    n = _int(v, 0 if k in FREE_OK else 1000, 10_000_000, name)
+    if 0 < n < 1000:
+        raise PriceError(f"{name}: 0 (bepul) yoki kamida 1 000 so'm bo'lsin")
+    return n
+
+
+def channel_of(v) -> str:
+    """Kanal: «@nom», «nom», «t.me/nom» yoki «https://t.me/nom» → «@nom». Bo'sh — obuna so'ralmaydi."""
+    c = str(v or "").strip()
+    for prefix in ("https://", "http://"):
+        if c.lower().startswith(prefix):
+            c = c[len(prefix):]
+    if c.lower().startswith(("t.me/", "telegram.me/")):
+        c = c.split("/", 1)[1].strip("/")
+    c = c.lstrip("@")
+    if not c:
+        return ""
+    if not CHANNEL_RE.match(c):
+        raise PriceError("Kanal: @username yoki t.me/username ko'rinishida yozing (ochiq kanal)")
+    return "@" + c
+
+
+def clean_free(raw: dict | None) -> dict:
+    """«Bepul rejim» shartlari: obuna kanali, kunlik bepul saytlar va videolar, kerakli do'stlar soni."""
+    fr = {**FREE_BASE, **(raw or {})}
+    try:
+        channel = channel_of(fr["channel"])
+    except PriceError:
+        if fr["channel"] != FREE_BASE["channel"]:
+            raise
+        channel = fr["channel"]  # .env dagi qiymat (masalan, kanal ID raqami) — tekshirmasdan qoldiramiz
+    return {"channel": channel,
+            "sites_per_day": _int(fr["sites_per_day"], 0, 20, "Kuniga bepul saytlar"),
+            "videos_per_day": _int(fr["videos_per_day"], 0, 20, "Kuniga bepul videolar"),
+            "refs": _int(fr["refs"], 0, 10, "Taklif qilinadigan do'stlar")}
 
 
 def _when(v) -> datetime | None:
@@ -154,6 +204,8 @@ async def config() -> dict:
 def _apply(cfg: dict) -> None:
     for k, attr in PRICE_KEYS.items():
         setattr(settings, attr, cfg["prices"][k])
+    for k, attr in FREE_ATTRS.items():
+        setattr(settings, attr, cfg["free"][k])
 
 
 # Bir martalik narx yangilanishi (2026-dekabr): qo'shiq 9 900 so'm; sotib olmaganlarga namunadan 3 soat keyin 4 900 so'mlik
@@ -203,6 +255,8 @@ async def save(raw: dict) -> dict:
     else:
         raw["ab"] = {**raw["ab"], "since": old["ab"]["since"]}
     raw["sale"] = _sale_change(old["sale"], raw.get("sale"), utcnow())
+    if not isinstance(raw.get("free"), dict):  # «Bepul rejim» yuborilmagan (eski so'rov) — avvalgisi qoladi
+        raw["free"] = old["free"]
     cfg = clean(raw)
     await store.put(KEY, cfg)
     _apply(cfg)

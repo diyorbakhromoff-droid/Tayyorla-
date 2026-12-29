@@ -26,7 +26,7 @@
     const free = q.free_left || 0;
     el.innerHTML = `
       <header class="page-head"><div class="row"><h1>${esc(T("videos.title"))}</h1>
-        <span class="row-r"><span class="badge ${free ? "green" : "gold"}">${icon("gift", "xs")}${esc(free ? T("videos.free_today", { n: free }) : T("videos.free_none"))}</span>${App.profChip(false)}</span></div>
+        <span class="row-r"><span class="badge ${free ? "green" : "gold"}">${icon("gift", "xs")}${esc(free ? T("videos.free_today", { n: free }) : q.locked ? T("videos.locked") : T("videos.free_none"))}</span>${App.profChip(false)}</span></div>
         <p>${esc(T("videos.sub"))}</p>
         <div class="seg" role="tablist" style="margin-top:8px">
           <button type="button" role="tab" data-t="designs" aria-selected="${tab === "designs"}">${esc(T("videos.designs"))}</button>
@@ -436,7 +436,10 @@
         App.go("queue", { job: r.job, first: r });
       } catch (err) {
         App.busy(btn, false);
-        if (err.status === 402 && err.detail && err.detail.code === "paywall") {
+        if (err.status === 403 && err.detail && ["need_ref", "daily_limit"].includes(err.detail.code)) {
+          if (err.detail.quota) S.me.quota = err.detail.quota;
+          App.freeGate(err.detail, () => create(btn));
+        } else if (err.status === 402 && err.detail && err.detail.code === "paywall") {
           if (err.detail.quota) S.me.quota = err.detail.quota;
           paywall((p2, t2, b2) => create(b2, p2, t2));
         } else toast(err.message);
@@ -449,6 +452,9 @@
   function quotaLine(q) {
     if (q.free_left > 0) return { text: T("ed.q_free", { n: q.free_left, total: q.free_per_day }) };
     if (q.bonus > 0) return { text: T("ed.q_bonus", { n: q.bonus }) };
+    // bepul rejim: do'st sharti bajarilmagan yoki (video narxi 0 bo'lsa) bugungi limit tugagan
+    if (q.locked) return { text: T("ed.q_locked", { have: q.refs || 0, need: q.refs_need || 1 }), warn: true };
+    if (!q.price) return { text: T("ed.q_limit", { n: q.free_per_day || 0 }), warn: true };
     if (q.balance >= q.price) return { text: T("ed.q_balance", { sum: money(q.price), balance: money(q.balance) }) };
     return { text: T("ed.q_paid", { sum: money(q.price) }), warn: true };
   }
@@ -481,7 +487,7 @@
     ];
     const s = App.sheet(`
       <div class="sh-head"><span class="sh-ic">${icon("clock")}</span><div><h1>${esc(T("pw.title"))}</h1>
-        <p>${esc(T("pw.text", { n: q.free_per_day || 2 }))}</p></div></div>
+        <p>${esc(q.locked ? T("pw.text_locked", { need: q.refs_need || 1 }) : T("pw.text", { n: q.free_per_day || 2 }))}</p></div></div>
       <div class="stack" role="radiogroup" style="gap:8px">${OPTS.map(([k, t, n, pr, badge]) => `
         <button type="button" class="opt" role="radio" data-o="${k}" aria-checked="${k === opt}"><span class="dot"></span>
           <span><b>${esc(T(t))}${badge ? ` <span class="badge green">${esc(T(badge))}</span>` : ""}</b><small>${esc(T(n))}</small></span>

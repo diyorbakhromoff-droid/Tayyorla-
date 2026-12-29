@@ -62,13 +62,18 @@ async def free_used_today(s: AsyncSession, uid: int) -> int:
 
 
 async def quota(s: AsyncSession, user: User) -> dict:
+    from .freeplan import refs_state
     used = await free_used_today(s, user.tg_id)
+    refs = await refs_state(s, user.tg_id)  # do'st sharti bajarilmaguncha kunlik bepul videolar yopiq
     return {
-        "free_left": max(0, settings.free_videos_per_day - used),
+        "free_left": max(0, settings.free_videos_per_day - used) if refs["ok"] else 0,
         "free_per_day": settings.free_videos_per_day,
         "bonus": user.bonus_videos,
         "balance": user.balance,
         "price": settings.video_price,
+        "locked": not refs["ok"],
+        "refs": refs["have"],
+        "refs_need": refs["need"],
     }
 
 
@@ -99,7 +104,8 @@ async def lock_user(s: AsyncSession, uid: int) -> None:
 
 
 async def take_video_charge(s: AsyncSession, user: User, ref: str = "") -> tuple[str, int] | None:
-    """Video uchun to'lov turini tanlaydi: bugungi bepul, bonus, keyin balans. Hech biri bo'lmasa None."""
+    """Video uchun to'lov turini tanlaydi: bugungi bepul, bonus, keyin balans. Hech biri bo'lmasa None.
+    Video narxi 0 (bepul rejim) bo'lsa balansdan yechilmaydi: kunlik limit va bonus tugagach — None."""
     await lock_user(s, user.tg_id)
     await s.refresh(user)  # qulfdan keyin bonus va balansni yangidan o'qiymiz
     q = await quota(s, user)
@@ -108,7 +114,7 @@ async def take_video_charge(s: AsyncSession, user: User, ref: str = "") -> tuple
     if user.bonus_videos > 0:
         user.bonus_videos -= 1
         return "bonus", 0
-    if await spend(s, user.tg_id, settings.video_price, "video", ref):
+    if settings.video_price > 0 and await spend(s, user.tg_id, settings.video_price, "video", ref):
         return "paid", settings.video_price
     return None
 

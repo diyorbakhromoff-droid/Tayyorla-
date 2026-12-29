@@ -12,6 +12,11 @@ def money(n: int) -> str:
     return f"{n:,}".replace(",", " ") + " so'm"
 
 
+def price_text(n: int) -> str:
+    """Narx matni: 0 — «bepul» (bepul rejim: app/freeplan.py)."""
+    return money(n) if n else "bepul"
+
+
 def main_menu(lang: str = "uz") -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     if settings.base_url.startswith("https://"):
@@ -102,11 +107,30 @@ def site_actions(site) -> InlineKeyboardMarkup:
     kb.button(text="✏️ Tahrirlash", callback_data=f"edit:{site.id}")
     kb.button(text="⏰ Syurpriz: yoqilgan ✅" if locked_until(site.config) else "⏰ Syurpriz ochilish (00:00 da)", callback_data=f"surprise:{site.id}")
     if site.status == "draft":
-        kb.button(text=f"💳 Linkni olish — {money(site_price(site.config))}", callback_data=f"buy:{site.id}")
+        price = site_price(site.config)
+        if price:
+            kb.button(text=f"💳 Linkni olish — {money(price)}", callback_data=f"buy:{site.id}")
+        else:
+            kb.button(text="🎁 Linkni bepul olish", callback_data=f"sfree:{site.id}")
     has_rsvp = site.config.get("features", {}).get("rsvp") or site.config.get("template") == "toy-maktub"
     if has_rsvp and site.paid:
         kb.button(text="📋 Mehmonlar ro'yxati", callback_data=f"guests:{site.id}")
     kb.button(text="🏠 Bosh menyu", callback_data="home")
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def free_gate(site_id: int, why: dict, lang: str = "uz") -> InlineKeyboardMarkup:
+    """Bepul sayt sharti bajarilmagan: do'st taklif qilish yoki kanalga obuna, keyin «Tekshirish»."""
+    from urllib.parse import quote
+    kb = InlineKeyboardBuilder()
+    if why.get("code") == "need_ref":
+        share = f"https://t.me/share/url?url={quote(why['link'], safe='')}&text={quote(tr(lang, 'ref.share_text'), safe='')}"
+        kb.button(text=tr(lang, "bot.btn_invite"), url=share)
+    elif why.get("code") == "need_sub" and why.get("channel"):
+        kb.button(text=tr(lang, "bot.btn_channel"), url=why["channel"])
+    kb.button(text=tr(lang, "bot.btn_check"), callback_data=f"sfree:{site_id}")
+    kb.button(text="⬅️ Orqaga", callback_data=f"site:{site_id}")
     kb.adjust(1)
     return kb.as_markup()
 

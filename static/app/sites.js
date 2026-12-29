@@ -41,12 +41,12 @@
         const x = tiers.find((y) => y.key === k);
         return `<button type="button" data-tier="${k}" aria-pressed="${only === k}" class="${k === "premium" ? "pop" : k === "vip" ? "vip" : ""}${only === k ? " on" : ""}">
           ${k === "premium" ? `<span class="flag">${esc(T("sites.popular"))}</span>` : ""}
-          <b>${esc(tierTitle(x))}</b><span>${esc(App.fmtNum(x.price))}</span><small>${esc(T("sites.tier_" + (i + 1)))}</small></button>`;
+          <b>${esc(tierTitle(x))}</b><span>${esc(x.price ? App.fmtNum(x.price) : T("price.free"))}</span><small>${esc(T("sites.tier_" + (i + 1)))}</small></button>`;
       }).join("")}</div>
         ${only ? `<button type="button" class="linkbtn" id="allTiers">${esc(App.tx("sites.all_tiers", "Hamma tariflarni ko‘rsatish"))}</button>` : ""}</div>
       ${groups.map((g) => `<div class="wrap tgroup ${g.tier.key}" style="padding-top:18px">
         <div class="tg-head"><h2>${esc(tierTitle(g.tier))}</h2>${g.tier.key === "premium" ? `<span class="badge solid">${esc(T("sites.popular"))}</span>` : ""}
-          <span class="tg-price">${esc(money(g.tier.price))}</span></div>
+          <span class="tg-price">${esc(App.price(g.tier.price))}</span></div>
         <p class="hint">${esc(App.tx("sites.tg_" + g.tier.key, ""))}</p>
         <div class="tgrid">${g.items.map(App.tcard).join("")}</div></div>`).join("")}`;
     $$("[data-tier]", box).forEach((b) => (b.onclick = () => { haptic(); p.tier = p.tier === b.dataset.tier ? "" : b.dataset.tier; App.render(); }));
@@ -100,9 +100,9 @@
       return `<div class="srow"><div class="top"><b>${esc(title)}</b><span class="badge ${x.paid ? "green" : "gold"}">${esc(T(x.paid ? "sites.live" : "sites.sample"))}</span></div>
         ${x.paid ? `<div class="mini3"><span><b>${x.views}</b><small>${esc(T("sites.views"))}</small></span><span><b>${x.reactions}</b><small>${esc(T("sites.replies"))}</small></span>
           <span><b>${esc(tierTitle(S.cm.tiers.find((y) => y.key === x.tarif) || { key: x.tarif, title: x.tarif || "" }))}</b><small>${esc(T("sites.tier"))}</small></span></div>`
-          : `<p class="hint">${esc(T("sites.sample_note"))}</p>`}
+          : `<p class="hint">${esc(T(x.price ? "sites.sample_note" : "sites.sample_note_free"))}</p>`}
         <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap">
-          ${x.paid ? "" : `<button type="button" class="btn sm" data-pay="${esc(x.slug)}" data-price="${x.price}">${esc(T("sites.pay", { sum: money(x.price) }))}</button>`}
+          ${x.paid ? "" : `<button type="button" class="btn sm" data-pay="${esc(x.slug)}" data-price="${x.price}">${esc(x.price ? T("sites.pay", { sum: money(x.price) }) : T("sites.get_free"))}</button>`}
           <button type="button" class="act" data-open="${esc(x.url)}">${icon("eye", "s")}${esc(T("open"))}</button>
           ${x.paid ? `<button type="button" class="act" data-share="${esc(x.public)}">${icon("share", "s")}${esc(T("share"))}</button>` : ""}
           ${x.event ? `<button type="button" class="act" data-event="${esc(x.event)}">${icon("users", "s")}${esc(T("videos.guests"))}</button>` : ""}
@@ -136,7 +136,7 @@
     const sh = App.sheet(`<div class="sh-head"><div><h1>${esc(App.tx("sites.upgrade", "Tarifni ko‘tarish"))}</h1>
         <p>${esc(App.tx("sites.upgrade_p", "Havola o‘zgarmaydi, kiritgan ma’lumotlaringiz saqlanadi. Faqat narx farqini to‘laysiz."))}</p></div></div>
       <div class="carousel" style="margin:0 -18px">${list.map((y) => App.tcard(y).replace("</small></button>",
-        `</small><span class="badge solid" style="align-self:flex-start;margin-top:6px">+${esc(money(price(tierOf(y)) - price(site.tarif)))}</span></button>`)).join("")}</div>`);
+        `</small><span class="badge solid" style="align-self:flex-start;margin-top:6px">${esc(price(tierOf(y)) - price(site.tarif) ? "+" + money(price(tierOf(y)) - price(site.tarif)) : T("price.free"))}</span></button>`)).join("")}</div>`);
     $$("[data-tpl]", sh.el).forEach((b) => (b.onclick = async () => {
       const nt = list.find((y) => y.id === b.dataset.tpl);
       const diff = price(tierOf(nt)) - price(site.tarif);
@@ -155,6 +155,12 @@
     }));
   }
 
+  // bepul tarif sharti: «kanalga obuna va 1 ta do'st taklifi bilan, kuniga 2 ta»
+  function freeHint() {
+    const q = S.me.quota || {};
+    return T(q.refs_need > 0 && q.refs < q.refs_need ? "sites.free_hint_ref" : "sites.free_hint", { need: q.refs_need || 0, n: S.me.free_sites ?? 2 });
+  }
+
   async function paySite(slug, price, btn) {
     App.busy(btn, true);
     try {
@@ -163,7 +169,9 @@
       await App.refreshMe(); App.render();
     } catch (e) {
       App.busy(btn, false);
-      if (e.status === 402 && e.detail && e.detail.code === "paywall") {
+      if (e.status === 403 && e.detail && ["need_ref", "need_sub", "daily_limit"].includes(e.detail.code)) {
+        App.freeGate(e.detail, () => paySite(slug, price, btn));  // bepul tarif: shart bajarilgach qayta urinish
+      } else if (e.status === 402 && e.detail && e.detail.code === "paywall") {
         App.topupSheet({ site: slug, need: Math.max(0, (e.detail.need || price) - (e.detail.balance || 0)), title: T("sites.need_title"),
           text: T("sites.need_text", { sum: money(e.detail.need || price), balance: money(e.detail.balance || 0) }) });
       } else toast(e.message);
@@ -270,7 +278,7 @@
     };
 
     if (kind === "design") {
-      const tierCard = t.v2 ? `<section class="card" style="margin-top:14px"><div class="total"><span>${esc(tierTitle(tier()))}</span><b>${esc(money(tier().price))}</b></div>
+      const tierCard = t.v2 ? `<section class="card" style="margin-top:14px"><div class="total"><span>${esc(tierTitle(tier()))}</span><b>${esc(App.price(tier().price))}</b></div>
           <ul class="tfeat">${tier().features.map((f, i) => `<li>${esc(tierFeat(tier(), i, f))}</li>`).join("")}</ul></section>
         <section class="card"><h2>${esc(T("ord.color"))}</h2><p class="hint" style="margin-bottom:10px">${esc(T("ord.colors", { tier: tierTitle(tier()), n: colorLimit() }))}</p>
           <div class="swatches">${t.swatch.slice(0, colorLimit()).map((c, i) => `
@@ -302,14 +310,14 @@
             <p class="hint" style="margin-bottom:10px">${esc(t.vip ? T("ord.only_vip") : t.premium ? T("ord.only_prem") : T("ord.tier_hint"))}</p>
             <div class="tiers" role="radiogroup">${S.cm.tiers.map((x) => `
               <button type="button" class="tier" role="radio" data-k="${x.key}" aria-checked="${x.key === order.tarif}" ${(t.vip && x.key !== "vip") || (t.premium && x.key === "standart") ? "disabled" : ""}>
-                <span class="r1"><b>${esc(tierTitle(x))}</b><span>${esc(money(x.price))}</span></span>
+                <span class="r1"><b>${esc(tierTitle(x))}</b><span>${esc(App.price(x.price))}</span></span>
                 <ul>${x.features.map((f, i) => `<li>${esc(tierFeat(x, i, f))}</li>`).join("")}</ul></button>`).join("")}</div></section>
           <section class="card"><h2>${esc(T("ord.color"))}</h2><p class="hint" style="margin-bottom:10px">${esc(T("ord.colors", { tier: tierTitle(tier()), n: lim }))}</p>
             <div class="swatches">${t.swatch.slice(0, lim).map((c, i) => `
               <button type="button" class="sw" data-r="${i + 1}" aria-pressed="${order.rang === i + 1}" title="${esc(t.colors[i])}">
                 <i style="background:conic-gradient(${c[1]} 0 50%, ${c[2]} 0 75%, ${c[0]} 0)"></i><span>${esc(t.colors[i])}</span></button>`).join("")}</div>
             ${lim < t.colors.length ? `<p class="hint" style="text-align:center;margin-top:10px">${esc(T("ord.more_colors", { n: t.colors.length - lim }))}</p>` : ""}</section></div>` +
-        cta(T("ord.next_sum", { sum: money(tier().price) }));
+        cta(T("ord.next_sum", { sum: App.price(tier().price) }));
       $("#demo").onload = () => { const l = $(".phone .loading"); if (l) l.remove(); };
       $$(".tier", el).forEach((b) => (b.onclick = () => { if (b.disabled) return; haptic(); order.tarif = b.dataset.k; save(); App.render(); }));
       $$(".sw", el).forEach((b) => (b.onclick = () => {
@@ -404,13 +412,13 @@
     // 5. ko'rish va yaratish
     el.innerHTML = head(T("ord.s5"), tplName(t)) + `<div class="wrap stack fade">
       <div class="phone"><div class="loading"><span class="spin"></span></div><iframe id="pv" title="${esc(T("ord.preview"))}"></iframe></div>
-      <p class="hint" style="text-align:center">${esc(T("ord.sample_note"))}</p>
+      <p class="hint" style="text-align:center">${esc(T(tier().price ? "ord.sample_note" : "ord.sample_note_free"))}</p>
       <section class="card">${App.switchHtml("swSurp", T("ord.surprise"), T("ord.surprise_sub"), !!order.unlock_at)}
         <div class="grid2" id="surpBox" style="margin-top:12px" ${order.unlock_at ? "" : "hidden"}>
           <input type="date" id="surpDate" value="${esc((order.unlock_at || "").slice(0, 10))}" aria-label="${esc(T("ord.surprise_date"))}">
           <input type="time" id="surpTime" value="${esc((order.unlock_at || "T00:00").slice(11, 16) || "00:00")}" aria-label="${esc(T("ord.surprise_time"))}"></div></section>
-      <section class="card"><div class="total"><span>${esc(tplName(t))}, ${esc(tierTitle(tier()))}</span><b>${esc(money(tier().price))}</b></div>
-        <p class="hint" style="margin-top:6px">${esc(T("ord.pay_hint", { balance: money((S.me.quota || {}).balance || 0) }))}</p></section></div>` +
+      <section class="card"><div class="total"><span>${esc(tplName(t))}, ${esc(tierTitle(tier()))}</span><b>${esc(App.price(tier().price))}</b></div>
+        <p class="hint" style="margin-top:6px">${esc(tier().price ? T("ord.pay_hint", { balance: money((S.me.quota || {}).balance || 0) }) : freeHint())}</p></section></div>` +
       cta(T("ord.create"));
     const surp = () => {
       const on = $("#swSurp").getAttribute("aria-checked") === "true", dt = $("#surpDate").value, tm = $("#surpTime").value || "00:00";
@@ -604,10 +612,10 @@
         <rect x="45" y="80" width="110" height="80" rx="10" fill="var(--surface)"/><rect x="88" y="80" width="24" height="80" fill="url(#ik2)"/>
         <g class="lid"><rect x="36" y="58" width="128" height="26" rx="8" fill="var(--surface2)"/><rect x="88" y="58" width="24" height="26" fill="url(#ik2)"/></g></svg>
       <h1>${esc(p.who ? T("done.title_who", { name: p.who }) : T("done.title"))}</h1>
-      <p>${esc(T("done.text"))}</p>
+      <p>${esc(T(site && !site.price ? "done.text_free" : "done.text"))}</p>
       <div class="stack" style="width:100%;max-width:420px">
-        ${site && !site.paid ? `<button type="button" class="btn" id="payNow">${esc(T("sites.pay", { sum: money(site.price) }))}</button>
-          <p class="hint">${esc(T("done.balance", { balance: money(bal) }))}</p>` : ""}
+        ${site && !site.paid ? `<button type="button" class="btn" id="payNow">${esc(site.price ? T("sites.pay", { sum: money(site.price) }) : T("sites.get_free"))}</button>
+          <p class="hint">${esc(site.price ? T("done.balance", { balance: money(bal) }) : freeHint())}</p>` : ""}
         <button type="button" class="btn ${site && !site.paid ? "ghost" : ""}" id="openSite">${icon("eye", "s")}${esc(T("done.open"))}</button>
         <button type="button" class="btn ghost" id="toChat">${esc(T("go_chat"))}</button>
         <button type="button" class="btn ghost" id="toMine">${esc(T("done.mine"))}</button>

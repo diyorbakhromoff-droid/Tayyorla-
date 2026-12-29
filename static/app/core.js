@@ -306,6 +306,31 @@
   const closeApp = () => { try { tg.close(); } catch { /* brauzer */ } };
   Object.assign(App, { sheet, closeAllSheets, toast, confirmBox, alertBox, busy, copyText, openLink, shareUrl, closeApp });
 
+  // ---------------------------------------------------------------- bepul rejim (app/freeplan.py)
+  // Narx 0 — «Bepul». freeGate: bepul olish sharti bajarilmagan (do'st taklifi, kanal obunasi yoki bugungi limit) —
+  // nima qilish kerakligini ko'rsatadi; «Tekshirish» bosilganda retry() qayta urinadi.
+  App.price = (n) => (+n ? App.money(n) : T("price.free"));
+  App.freeGate = (d, retry) => {
+    d = d || {};
+    const ref = d.code === "need_ref", sub = d.code === "need_sub";
+    const title = ref ? T("gate.ref_t") : sub ? T("gate.sub_t") : T("gate.limit_t");
+    const text = ref ? T("gate.ref_s", { have: d.have || 0, need: d.need || 1 }) : sub ? T("gate.sub_s")
+      : T(d.what === "videos" ? "gate.videos_limit" : "gate.sites_limit", { n: d.limit || 0 });
+    const s = sheet(`
+      <div class="sh-head"><span class="sh-ic">${icon(ref ? "users" : sub ? "channel" : "clock")}</span><div><h1>${esc(title)}</h1>
+        <p>${esc(text)}</p></div></div>
+      <div class="stack">
+        ${ref ? `<button type="button" class="btn" id="fgGo">${icon("share", "s")}${esc(T("gate.ref_btn"))}</button>` : ""}
+        ${sub ? `<button type="button" class="btn" id="fgGo">${icon("channel", "s")}${esc(T("gate.sub_btn"))}</button>` : ""}
+        ${ref || sub ? `<button type="button" class="btn ghost" id="fgCheck">${esc(T("gate.check"))}</button>` : `<button type="button" class="btn" id="fgOk">${esc(T("pw.ok"))}</button>`}
+      </div>`, { label: title });
+    const go = $("#fgGo", s.el), check = $("#fgCheck", s.el), ok = $("#fgOk", s.el);
+    if (go) go.onclick = () => { haptic(); ref ? shareUrl(d.link || (S.me || {}).ref_link, T("ref.share_text")) : openLink(d.channel || (S.me || {}).channel); };
+    if (check) check.onclick = () => { s.close(); if (retry) retry(); };
+    if (ok) ok.onclick = () => s.close();
+    return s;
+  };
+
   /** Bo'sh holat yoki xato bloki. */
   App.errBox = (e) => (e ? `<div class="err" role="alert">${esc(e.message || e)}</div>` : "");
   App.switchHtml = (id, title, note, on) =>

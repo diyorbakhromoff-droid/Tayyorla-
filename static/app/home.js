@@ -53,7 +53,7 @@
           <button type="button" class="big-card" data-go="videos"><span class="ic">${icon("play")}</span><b>${esc(T("home.video_title"))}</b>
             <small>${esc(T("home.video_sub"))}</small><span class="badge green">${esc(T("home.video_free", { n: q.free_per_day || 2 }))}</span></button>
           <button type="button" class="big-card" data-go="sites"><span class="ic pink">${icon("globe")}</span><b>${esc(T("home.site_title"))}</b>
-            <small>${esc(T("home.site_sub"))}</small><span class="badge lilac">${esc(T("home.site_from", { sum: App.money(minSite) }))}</span></button>
+            <small>${esc(T("home.site_sub"))}</small><span class="badge lilac">${esc(minSite ? T("home.site_from", { sum: App.money(minSite) }) : T("price.free"))}</span></button>
         </div>
         ${App.songCardHtml ? App.songCardHtml() : ""}</section>
 

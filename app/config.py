@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     # Bepul videoni olish uchun obuna bo'linadigan kanal (@username). Bo'sh bo'lsa obuna so'ralmaydi.
     channel_id: str = "@tayyorlaai"  # bepul videolar uchun obuna kanali (bot unda admin bo'lishi kerak)
     free_videos_per_day: int = 2
+    # Bepul rejim (narxi 0 qilingan sayt tariflari): kuniga nechta bepul sayt va nechta do'st taklif qilish shart (0 — shart emas).
+    # Kanal, bu ikkisi va free_videos_per_day admin paneldagi «Narxlar» → «Bepul rejim» dan o'zgaradi (app/pricing.py)
+    free_sites_per_day: int = 2
+    free_refs: int = 0
     start_album: bool = True  # /start da «Tayyorla nima qila oladi» karuseli (static/promo/start-*.jpg)
     video_price: int = 9900
     # Balansni to'ldirish summalari (so'm)

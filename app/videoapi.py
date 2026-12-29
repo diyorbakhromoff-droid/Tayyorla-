@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from . import ai, billing, i18n, payflow, receipt, track, video, videobot
+from . import ai, billing, freeplan, i18n, payflow, receipt, track, video, videobot
 from .config import MEDIA_DIR, MUSIC_DIR, settings
 from .db import BalanceTx, MusicTrack, Payment, RenderJob, Session, Site, User, new_slug, utcnow
 from .webapp import _rate_limit, check_init_data
@@ -206,6 +206,13 @@ async def create_video(body: VideoIn, x_init_data: str = Header("")):
 
         charge = await billing.take_video_charge(s, user, ref=f"site:{site.slug}")
         status = "queued"
+        if charge is None and not settings.video_price:
+            # bepul rejim: pullik video yo'q — do'st sharti yoki bugungi limit (ilova shunga mos oyna ochadi)
+            q = await billing.quota(s, user)
+            await s.rollback()
+            raise HTTPException(403, {"code": "need_ref" if q["locked"] else "daily_limit", "what": "videos", "quota": q,
+                                      "have": q["refs"], "need": q["refs_need"], "limit": q["free_per_day"],
+                                      "link": freeplan.ref_link(uid)})
         if charge is None:
             if body.pay != "wait":
                 q = await billing.quota(s, user)
@@ -543,6 +550,14 @@ async def pay_site_from_balance(slug: str, x_init_data: str = Header("")):
         if site.paid:
             return {"ok": True, "paid": True}
         price = site_price(site.config)
+        if not price:  # bepul tarif: kanal obunasi, do'st taklifi va kunlik limit (app/freeplan.py)
+            why = await freeplan.activate_site(s, site, videobot.BOT)
+            if why:
+                await s.rollback()
+                raise HTTPException(403, why)
+            await s.commit()
+            await videobot.site_paid_notice(site.id)
+            return {"ok": True, "paid": True, "free": True}
         if not await billing.spend(s, uid, price, "site", f"site:{slug}"):
             user = await s.get(User, uid)
             raise HTTPException(402, {"code": "paywall", "need": price, "balance": user.balance if user else 0, "topups": settings.topups})

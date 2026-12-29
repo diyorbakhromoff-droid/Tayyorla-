@@ -38,15 +38,35 @@ def requisites() -> str:
     return "<table class='req'>" + "".join(f"<tr><th>{html.escape(k)}</th><td>{html.escape(v)}</td></tr>" for k, v in rows) + "</table>"
 
 
+def _price(n: int) -> str:
+    return _money(n) if n else "bepul"
+
+
+def _free_terms() -> str:
+    """Bepul tariflar sharti (narxi 0 qilingan sayt tariflari va video: app/freeplan.py)."""
+    parts = []
+    if settings.channel_username:
+        parts.append(f"{settings.channel_username} kanaliga obuna bo‘lish")
+    if settings.free_refs:
+        parts.append(f"{settings.free_refs} ta do‘stni taklif qilish (do‘st havola orqali botga kirib START bosadi)")
+    parts.append(f"kuniga {settings.free_sites_per_day} tagacha sayt va {settings.free_videos_per_day} tagacha video")
+    return "; ".join(parts)
+
+
 def _prices() -> str:
     song = settings.song_price
+    video = settings.video_price
+    tiers = (settings.price_standart, settings.price_premium, settings.price_vip)
     items = [
-        ("Tabrik / taklifnoma sayti — Standart tarif", _money(settings.price_standart)),
-        ("Tabrik / taklifnoma sayti — Premium tarif", _money(settings.price_premium)),
-        ("Tabrik / taklifnoma sayti — VIP tarif", _money(settings.price_vip)),
+        ("Tabrik / taklifnoma sayti — Standart tarif", _price(settings.price_standart)),
+        ("Tabrik / taklifnoma sayti — Premium tarif", _price(settings.price_premium)),
+        ("Tabrik / taklifnoma sayti — VIP tarif", _price(settings.price_vip)),
         ("Shaxsiy qo‘shiq (to‘liq versiya)", _money(song)),
-        (f"Video taklifnoma (kuniga {settings.free_videos_per_day} tasi bepul, keyingilari)", _money(settings.video_price)),
+        (f"Video taklifnoma (kuniga {settings.free_videos_per_day} tasi bepul, keyingilari)", _money(video)) if video
+        else ("Video taklifnoma", f"bepul, kuniga {settings.free_videos_per_day} tagacha"),
     ]
+    if not video or not all(tiers):
+        items.append(("Bepul tariflar sharti", _free_terms()))
     return "<table class='req'>" + "".join(f"<tr><th>{html.escape(k)}</th><td>{v}</td></tr>" for k, v in items) + "</table>"
 
 
