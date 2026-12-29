@@ -63,7 +63,10 @@ async def video_meta(lang: str = "uz"):
             "palettes": [{"name": p["name"], "swatch": [p["vars"].get("--bg"), p["vars"].get("--accent"), p["vars"].get("--accent2")]}
                          for p in d.get("palettes", [])],
             "thumb": f"/katalog/video/thumb/{d['id']}.jpg", "page": f"/video/{d['id']}",
+            # hidden — katalogdan yashirilgan eski dizayn (tayyorlangan videolar ishlayveradi); for — marosimga mos (nahorgi)
+            "hidden": d.get("hidden", False), "for": d.get("for", ""), "order": d.get("order", 100),
         })
+    designs.sort(key=lambda x: x["order"])  # yangi to'plam (order kichik) birinchi turadi
     fields = {}
     for sec in video.SECTIONS:
         spec = {**video.COMMON_FIELDS, **video.SECTION_FIELDS[sec]}

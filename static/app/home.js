@@ -34,7 +34,7 @@
     const people = me.people || [];
     const soon = people.find((x) => x.days_left <= 30);
     const q = me.quota || {};
-    const designs = [...S.vm.designs].sort((a, b) => (b.new ? 1 : 0) - (a.new ? 1 : 0)).slice(0, 8);
+    const designs = S.vm.designs.filter((d) => !d.hidden).sort((a, b) => (b.new ? 1 : 0) - (a.new ? 1 : 0)).slice(0, 8);
     const minSite = Math.min(...S.cm.tiers.map((t) => t.price));
     el.innerHTML = `
       <header class="hero">

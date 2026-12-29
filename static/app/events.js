@@ -60,7 +60,7 @@
     } else {
       cat.innerHTML = `<div class="wrap" style="padding-top:16px"><ol class="steps3">
           <li><span>1</span>${esc(T("videos.step1"))}</li><li><span>2</span>${esc(T("videos.step2"))}</li><li><span>3</span>${esc(T("videos.step3"))}</li></ol></div>
-        <div class="wrap" style="padding-top:16px">${App.videoGrid(S.vm.designs.filter((d) => d.section === msec))}</div>`;
+        <div class="wrap" style="padding-top:16px">${App.videoGrid(S.vm.designs.filter((d) => d.section === msec && !d.hidden))}</div>`;
       $$("[data-design]", cat).forEach((b) => (b.onclick = () => { haptic(); App.Draft.set(null); App.go("editor", { design: b.dataset.design, prefill: { [mField]: mk } }); }));
     }
     const box = $("#evList");

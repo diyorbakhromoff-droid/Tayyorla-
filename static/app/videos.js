@@ -22,7 +22,7 @@
     App.chrome({ tabs: true });
     const q = S.me.quota || {};
     const tab = p.mine ? "mine" : "designs";
-    const sec = SECTIONS.includes(p.section) ? p.section : "";
+    const sec = p.section === "nahor" || SECTIONS.includes(p.section) ? p.section : "";
     const free = q.free_left || 0;
     el.innerHTML = `
       <header class="page-head"><div class="row"><h1>${esc(T("videos.title"))}</h1>
@@ -36,11 +36,12 @@
     $$("[data-t]", el).forEach((b) => (b.onclick = () => { haptic(); p.mine = b.dataset.t === "mine"; App.render(); }));
     const body = $("#vbody");
     if (tab === "designs") {
-      const list = S.vm.designs.filter((d) => (sec ? d.section === sec : SECTIONS.includes(d.section)));
+      const list = S.vm.designs.filter((d) => !d.hidden && (sec === "nahor" ? d.for === "nahorgi" : sec ? d.section === sec : SECTIONS.includes(d.section)));
+      const chips = SECTIONS.flatMap((k) => (k === "osh" ? [k, "nahor"] : [k]));
       body.innerHTML = `
         <div class="wrap" style="padding-top:14px"><div class="chips scroll">
           <button type="button" class="chip" data-s="" aria-pressed="${!sec}">${esc(T("all"))}</button>
-          ${SECTIONS.map((k) => `<button type="button" class="chip" data-s="${k}" aria-pressed="${sec === k}">${esc(T("sec." + k))}</button>`).join("")}</div></div>
+          ${chips.map((k) => `<button type="button" class="chip" data-s="${k}" aria-pressed="${sec === k}">${esc(T("sec." + k))}</button>`).join("")}</div></div>
         <div class="wrap" style="padding-top:14px"><ol class="steps3">
           <li><span>1</span>${esc(T("videos.step1"))}</li><li><span>2</span>${esc(T("videos.step2"))}</li><li><span>3</span>${esc(T("videos.step3"))}</li></ol></div>
         <div class="wrap" style="padding-top:16px">${App.videoGrid(list)}</div>`;
@@ -126,7 +127,7 @@
   function newDraft(d) {
     const g = GROUPS[d.section];
     const data = {};
-    if (g.event) data[g.event] = S.vm.events[d.section][0];
+    if (g.event) data[g.event] = d.for || S.vm.events[d.section][0];  // nahor oshi dizayni — marosim tanlab qo'yiladi
     return { design: d.id, palette: 0, lang: store.get("tyr-card-lang") || "auto", data, music: { mode: "lib", track: null }, site: null };
   }
   function musicFromEvent(m) {

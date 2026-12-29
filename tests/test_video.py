@@ -151,6 +151,18 @@ async def main():
     # --- ochiq sahifa va meta
     meta = await videoapi.video_meta("ru")
     assert any(d["id"] == "v-atlas" for d in meta["designs"]) and meta["price"] == 9900 and meta["channel"] == "https://t.me/tayyorlaai"
+    # yangi to'plam: osh, nahor oshi, choyxona va gapga 5 tadan — ro'yxat boshida; eski birinchi to'plam yashirilgan
+    by_id = {d["id"]: d for d in meta["designs"]}
+    shown = lambda sec, mark="": [d for d in meta["designs"] if not d["hidden"] and d["section"] == sec and d["for"] == mark]  # noqa: E731
+    assert [d["id"] for d in shown("osh", "nahorgi")[:5]] == ["v-saharda", "v-tongchoyi", "v-tablo", "v-gazeta", "v-deraza"]
+    assert [d["id"] for d in shown("osh")[:5]] == ["v-qopqoq", "v-gilam", "v-lyagan", "v-darvoza", "v-chiroqlar"]
+    assert [d["id"] for d in shown("choy")[:5]] == ["v-chat", "v-neonchoy", "v-chek", "v-menyu", "v-kino"]
+    assert [d["id"] for d in shown("gap")[:5]] == ["v-stories", "v-atirgul-gap", "v-atir", "v-marjon", "v-jurnal"]
+    assert by_id["v-lagan"]["hidden"] and by_id["v-anor"]["hidden"] and by_id["v-choynak"]["hidden"] and not by_id["v-atlas"]["hidden"]
+    # har bir dizayn (yashirilganlari ham — eski videolar uchun) sahifaga yig'iladi va rasmi bor
+    for did in video.DESIGNS:
+        assert "<section" in video.page_html(did, video.demo_payload(did), mode="still"), did
+        assert (video.VIDEO_DIR / "thumb" / f"{did}.jpg").is_file(), did
     page = await videoapi.video_page("v-atlas", still=7000)
     assert '"mode": "still"' in page and '"t": 7000' in page
 

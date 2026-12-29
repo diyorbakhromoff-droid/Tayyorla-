@@ -32,7 +32,7 @@
       '<p class="d-msg a-rise" style="--d:.1s" data-t="message" data-if="message" data-fit="21,13"></p>' +
       '<div class="d-date a-rise" style="--d:.35s"><span class="d-day" data-t="day" data-fit="84,44"></span>' +
       '<span class="d-meta"><span class="d-month" data-t="month"></span><span class="d-wd" data-t="weekday"></span><b class="d-time" data-t="time"></b></span></div>' +
-      '<div class="d-place a-rise" style="--d:.6s" data-if="venue"><p class="d-venue" data-t="venue" data-fit="24,14"></p><p class="d-addr" data-t="address" data-if="address"></p></div>' +
+      '<div class="d-place a-rise" style="--d:.6s" data-if="venue"><p class="d-venue" data-t="venue" data-fit="24,15,11"></p><p class="d-addr" data-t="address" data-if="address"></p></div>' +
       '<div class="d-extra a-rise" style="--d:.8s" data-if="extra"><p data-t="reason" data-if="reason"></p><p data-t="turn" data-if="turn"></p><p data-t="kassa" data-if="kassa"></p></div>' +
       '<div class="d-qr a-rise" style="--d:1s" data-if="qr"><span class="d-qrbox" data-qr></span><span class="d-scan" data-t="scan"></span></div>' +
       '<p class="d-sign a-rise" style="--d:1.25s" data-if="signature"><span data-t="respect"></span>, <b data-t="signature"></b></p>',
