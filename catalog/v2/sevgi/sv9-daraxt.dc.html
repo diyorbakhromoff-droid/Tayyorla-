@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Yuraklar daraxti</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#B8432B}a:hover{color:#8A2F1C}
+.s-page{animation:sFade .9s ease-out both}
+.s-swap{animation:sFade .45s ease-out both}
+@keyframes sFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rose-back{fill:#C0462C}
+.rose-front{fill:#E25A38}
+.rose-line{fill:none;stroke:#FFE1D2;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.rose-stem{fill:none;stroke:#B8432B;stroke-width:3.2;stroke-linecap:round}
+.rose-leaf{fill:#FFF6EE;stroke:#B8432B;stroke-width:2;stroke-linejoin:round}
+.rose-vein{fill:none;stroke:#B8432B;stroke-width:1.4;stroke-linecap:round}
+.ico{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.s-btn{transition:background-color .2s ease,transform .15s ease}
+.s-btn:hover{background-color:#B8432B}
+.s-btn:active{transform:scale(.98)}
+.s-btn:focus-visible,.s-area:focus-visible{outline:2px solid #B8432B;outline-offset:2px}
+.s-area::placeholder{color:#98705F}
+.s-li{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid #F8D5C4}
+.s-li:last-child{border-bottom:0}
+.s-btn:disabled{opacity:.7;cursor:default}
+@media (prefers-reduced-motion: reduce){.s-page,.s-swap{animation:none}.s-btn{transition:none}}
+.nz-falls{position:absolute;left:0;top:0;width:390px;height:0;z-index:3;pointer-events:none}
+.nz-fall{position:absolute;top:-24px;opacity:0;animation:nz-fall linear infinite}
+@keyframes nz-fall{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:.9}85%{opacity:.7}100%{opacity:0;transform:translate(var(--x),620px) rotate(180deg)}}
+.nz-tree{display:block;margin:-6px 0 -4px;overflow:visible}
+.nz-limb{fill:none;stroke:#8A5A3C;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:nz-draw .9s ease forwards}
+@keyframes nz-draw{to{stroke-dashoffset:0}}
+.nz-leaf{opacity:0;transform-box:fill-box;transform-origin:center;animation:nz-leaf .7s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes nz-leaf{from{opacity:0;transform:scale(0)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.nz-fall{display:none}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: var(--vh, 100vh); position: relative; overflow: hidden; background: #FFF6EE; color: #3A2016; font-family: 'Lora', Georgia, 'Times New Roman', serif">
+  <div class="nz-falls" aria-hidden="true"><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:271px;--x:3px;animation-duration:9.2s;animation-delay:7.7s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#F2896A"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:93px;--x:48px;animation-duration:8.8s;animation-delay:5.0s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#F2896A"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:60px;--x:-47px;animation-duration:7.0s;animation-delay:6.8s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#F2896A"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:133px;--x:14px;animation-duration:9.2s;animation-delay:5.7s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#D9607F"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:209px;--x:-33px;animation-duration:10.0s;animation-delay:1.9s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#E25A38"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:81px;--x:40px;animation-duration:8.1s;animation-delay:6.7s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#D9607F"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:111px;--x:-8px;animation-duration:8.2s;animation-delay:7.2s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#D9607F"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:39px;--x:-11px;animation-duration:7.6s;animation-delay:4.8s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#F2896A"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:331px;--x:26px;animation-duration:6.6s;animation-delay:6.8s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#D9607F"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:176px;--x:-48px;animation-duration:7.7s;animation-delay:5.2s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#D9607F"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:185px;--x:-44px;animation-duration:9.8s;animation-delay:3.9s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#E25A38"/></svg><svg class="nz-fall" width="16" height="16" viewBox="0 0 16 16" style="left:211px;--x:-20px;animation-duration:6.5s;animation-delay:2.9s"><path d="M8.0 13.9C-1.8 8.0 2.8 1.5 8.0 5.7C13.2 1.5 17.8 8.0 8.0 13.9Z" fill="#E25A38"/></svg></div>
+
+<div class="s-page" style="min-height: var(--vh, 100vh); display: flex; flex-direction: column">
+
+  <header style="padding: 52px 24px 36px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+    <p style="margin: 0; font-size: 13px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: #B8432B">{{ fromDan }} maktub</p>
+    <svg class="nz-tree" width="300" height="300" viewBox="0 0 300 300" aria-hidden="true"><ellipse cx="150" cy="292" rx="96" ry="6" fill="#F8D5C4"/><path class="nz-limb" pathLength="1" style="stroke-width:13px;animation-delay:0s" d="M150 292C150 248 142 222 150 186"/><path class="nz-limb" pathLength="1" style="stroke-width:5px;animation-delay:0.5s" d="M149 232C122 214 100 196 88 164"/><path class="nz-limb" pathLength="1" style="stroke-width:5px;animation-delay:0.5s" d="M150 214C180 196 204 182 216 150"/><path class="nz-limb" pathLength="1" style="stroke-width:5px;animation-delay:0.5s" d="M150 196C142 160 124 140 112 108"/><path class="nz-limb" pathLength="1" style="stroke-width:5px;animation-delay:0.5s" d="M150 190C158 154 178 132 188 100"/><path class="nz-limb" pathLength="1" style="stroke-width:5px;animation-delay:0.5s" d="M150 188C150 150 150 110 150 76"/><path class="nz-leaf" style="animation-delay:1.41s" d="M149.7 182.0C135.7 173.6 142.2 164.2 149.7 170.3C157.1 164.2 163.6 173.6 149.7 182.0Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.91s" d="M39.3 94.7C24.4 85.7 31.4 75.8 39.3 82.3C47.3 75.8 54.3 85.7 39.3 94.7Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.51s" d="M81.1 154.1C70.9 148.0 75.7 141.2 81.1 145.6C86.6 141.2 91.4 148.0 81.1 154.1Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:0.92s" d="M143.3 163.3C129.6 155.0 136.0 145.9 143.3 151.8C150.6 145.9 157.0 155.0 143.3 163.3Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.80s" d="M150.2 82.6C142.2 77.8 145.9 72.5 150.2 76.0C154.4 72.5 158.1 77.8 150.2 82.6Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.77s" d="M176.8 122.4C161.8 113.4 168.8 103.4 176.8 109.9C184.8 103.4 191.8 113.4 176.8 122.4Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.16s" d="M121.1 162.6C109.6 155.7 115.0 148.0 121.1 153.0C127.3 148.0 132.6 155.7 121.1 162.6Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.79s" d="M110.2 87.2C94.8 78.0 102.0 67.7 110.2 74.4C118.5 67.7 125.7 78.0 110.2 87.2Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.75s" d="M145.5 99.3C135.5 93.3 140.1 86.7 145.5 91.0C150.8 86.7 155.5 93.3 145.5 99.3Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.66s" d="M128.4 97.9C120.1 93.0 124.0 87.5 128.4 91.1C132.8 87.5 136.7 93.0 128.4 97.9Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.67s" d="M89.9 50.3C81.8 45.5 85.6 40.0 89.9 43.6C94.2 40.0 98.0 45.5 89.9 50.3Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.33s" d="M147.7 221.1C132.3 211.9 139.5 201.6 147.7 208.3C155.9 201.6 163.1 211.9 147.7 221.1Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.28s" d="M191.4 73.3C179.9 66.3 185.2 58.7 191.4 63.7C197.5 58.7 202.9 66.3 191.4 73.3Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.67s" d="M109.2 81.1C96.5 73.5 102.5 65.0 109.2 70.5C116.0 65.0 121.9 73.5 109.2 81.1Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.34s" d="M149.1 80.7C139.0 74.7 143.7 67.9 149.1 72.3C154.5 67.9 159.2 74.7 149.1 80.7Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.73s" d="M149.4 86.2C137.1 78.8 142.8 70.7 149.4 76.0C155.9 70.7 161.6 78.8 149.4 86.2Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.52s" d="M161.7 201.0C149.4 193.6 155.2 185.4 161.7 190.8C168.2 185.4 174.0 193.6 161.7 201.0Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.23s" d="M216.7 94.4C201.1 85.1 208.4 74.7 216.7 81.4C224.9 74.7 232.2 85.1 216.7 94.4Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.02s" d="M211.1 124.0C199.3 117.0 204.8 109.1 211.1 114.2C217.3 109.1 222.8 117.0 211.1 124.0Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.61s" d="M150.0 82.6C138.0 75.4 143.6 67.4 150.0 72.6C156.5 67.4 162.1 75.4 150.0 82.6Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.86s" d="M152.5 183.5C140.6 176.3 146.1 168.4 152.5 173.5C158.8 168.4 164.4 176.3 152.5 183.5Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.25s" d="M151.6 168.7C144.1 164.2 147.6 159.1 151.6 162.4C155.7 159.1 159.2 164.2 151.6 168.7Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.00s" d="M193.3 135.4C185.0 130.4 188.9 124.8 193.3 128.4C197.7 124.8 201.6 130.4 193.3 135.4Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.62s" d="M150.4 90.2C137.9 82.6 143.7 74.3 150.4 79.7C157.1 74.3 163.0 82.6 150.4 90.2Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.77s" d="M44.9 71.6C33.7 64.9 38.9 57.4 44.9 62.2C50.9 57.4 56.2 64.9 44.9 71.6Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.66s" d="M141.5 99.6C133.0 94.5 136.9 88.8 141.5 92.5C146.0 88.8 150.0 94.5 141.5 99.6Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.75s" d="M120.5 109.6C110.8 103.8 115.3 97.4 120.5 101.5C125.7 97.4 130.2 103.8 120.5 109.6Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.46s" d="M199.2 151.0C183.7 141.7 190.9 131.3 199.2 138.1C207.5 131.3 214.8 141.7 199.2 151.0Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:2.79s" d="M137.6 67.3C129.4 62.4 133.2 57.0 137.6 60.5C141.9 57.0 145.8 62.4 137.6 67.3Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.52s" d="M108.9 171.2C100.5 166.1 104.4 160.5 108.9 164.2C113.4 160.5 117.4 166.1 108.9 171.2Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.84s" d="M149.2 166.4C139.3 160.5 143.9 153.9 149.2 158.2C154.4 153.9 159.0 160.5 149.2 166.4Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.70s" d="M183.0 109.8C169.8 101.9 176.0 93.1 183.0 98.8C190.0 93.1 196.1 101.9 183.0 109.8Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:2.77s" d="M173.5 143.0C159.5 134.6 166.0 125.2 173.5 131.3C181.0 125.2 187.5 134.6 173.5 143.0Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.73s" d="M117.3 101.9C102.4 92.9 109.4 83.0 117.3 89.5C125.3 83.0 132.3 92.9 117.3 101.9Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.16s" d="M123.8 185.1C115.1 179.9 119.2 174.1 123.8 177.9C128.4 174.1 132.5 179.9 123.8 185.1Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.43s" d="M149.3 177.4C134.5 168.5 141.4 158.6 149.3 165.0C157.2 158.6 164.1 168.5 149.3 177.4Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:2.61s" d="M153.8 87.7C145.1 82.5 149.2 76.7 153.8 80.4C158.5 76.7 162.6 82.5 153.8 87.7Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.34s" d="M156.0 168.8C142.3 160.6 148.7 151.5 156.0 157.4C163.3 151.5 169.7 160.6 156.0 168.8Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.38s" d="M204.8 115.4C195.7 110.0 199.9 103.9 204.8 107.8C209.6 103.9 213.8 110.0 204.8 115.4Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.05s" d="M120.1 145.8C111.8 140.9 115.7 135.4 120.1 139.0C124.4 135.4 128.3 140.9 120.1 145.8Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.67s" d="M166.7 139.8C158.6 135.0 162.4 129.6 166.7 133.1C171.0 129.6 174.8 135.0 166.7 139.8Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.18s" d="M136.1 68.6C127.4 63.4 131.4 57.5 136.1 61.3C140.8 57.5 144.8 63.4 136.1 68.6Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.65s" d="M242.0 132.4C230.2 125.3 235.7 117.5 242.0 122.6C248.2 117.5 253.7 125.3 242.0 132.4Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.33s" d="M157.0 211.9C141.4 202.5 148.7 192.1 157.0 198.8C165.4 192.1 172.6 202.5 157.0 211.9Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.55s" d="M205.6 99.8C191.2 91.2 197.9 81.6 205.6 87.8C213.3 81.6 220.0 91.2 205.6 99.8Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.48s" d="M191.4 179.2C175.9 169.9 183.2 159.6 191.4 166.3C199.7 159.6 206.9 169.9 191.4 179.2Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.55s" d="M145.9 107.2C133.5 99.8 139.3 91.6 145.9 96.9C152.4 91.6 158.2 99.8 145.9 107.2Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.70s" d="M89.7 135.3C80.1 129.5 84.6 123.1 89.7 127.2C94.9 123.1 99.4 129.5 89.7 135.3Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.21s" d="M153.3 204.5C142.4 197.9 147.5 190.6 153.3 195.4C159.1 190.6 164.2 197.9 153.3 204.5Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.56s" d="M215.9 82.8C200.6 73.7 207.8 63.5 215.9 70.1C224.1 63.5 231.2 73.7 215.9 82.8Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.04s" d="M39.8 81.3C26.8 73.5 32.9 64.9 39.8 70.5C46.7 64.9 52.7 73.5 39.8 81.3Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.68s" d="M47.5 111.4C36.0 104.5 41.4 96.8 47.5 101.8C53.6 96.8 59.0 104.5 47.5 111.4Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.35s" d="M121.9 94.2C110.8 87.5 116.0 80.1 121.9 84.9C127.8 80.1 133.0 87.5 121.9 94.2Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.82s" d="M224.8 89.2C210.3 80.4 217.1 70.8 224.8 77.1C232.6 70.8 239.4 80.4 224.8 89.2Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.31s" d="M202.6 133.1C193.6 127.7 197.8 121.8 202.6 125.6C207.3 121.8 211.5 127.7 202.6 133.1Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.76s" d="M150.4 184.6C138.9 177.7 144.2 170.1 150.4 175.0C156.5 170.1 161.8 177.7 150.4 184.6Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.14s" d="M150.0 171.0C141.2 165.7 145.3 159.8 150.0 163.6C154.7 159.8 158.8 165.7 150.0 171.0Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.74s" d="M150.5 99.0C142.3 94.0 146.1 88.6 150.5 92.1C154.9 88.6 158.7 94.0 150.5 99.0Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.91s" d="M97.1 52.7C84.3 45.0 90.3 36.4 97.1 42.0C104.0 36.4 109.9 45.0 97.1 52.7Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.38s" d="M240.3 100.7C232.6 96.1 236.2 90.9 240.3 94.3C244.5 90.9 248.1 96.1 240.3 100.7Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.04s" d="M238.4 113.6C230.5 108.9 234.2 103.6 238.4 107.0C242.7 103.6 246.4 108.9 238.4 113.6Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.71s" d="M115.8 181.7C102.0 173.4 108.5 164.1 115.8 170.1C123.2 164.1 129.7 173.4 115.8 181.7Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.75s" d="M151.5 90.6C137.3 82.1 143.9 72.7 151.5 78.8C159.0 72.7 165.6 82.1 151.5 90.6Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:2.04s" d="M173.3 143.8C159.2 135.3 165.8 126.0 173.3 132.1C180.8 126.0 187.4 135.3 173.3 143.8Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.63s" d="M149.9 158.3C137.4 150.8 143.2 142.4 149.9 147.8C156.6 142.4 162.5 150.8 149.9 158.3Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.11s" d="M151.2 90.3C137.6 82.1 144.0 73.0 151.2 78.9C158.5 73.0 164.9 82.1 151.2 90.3Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.74s" d="M102.8 151.3C89.7 143.4 95.8 134.7 102.8 140.4C109.8 134.7 115.9 143.4 102.8 151.3Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.37s" d="M150.1 86.4C141.5 81.2 145.5 75.5 150.1 79.2C154.8 75.5 158.8 81.2 150.1 86.4Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.48s" d="M229.1 129.5C218.8 123.3 223.6 116.5 229.1 121.0C234.5 116.5 239.3 123.3 229.1 129.5Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.11s" d="M154.2 173.4C145.9 168.4 149.8 162.8 154.2 166.5C158.7 162.8 162.6 168.4 154.2 173.4Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.77s" d="M149.2 177.1C135.3 168.8 141.8 159.6 149.2 165.5C156.5 159.6 163.0 168.8 149.2 177.1Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.46s" d="M166.5 64.3C151.3 55.2 158.4 45.1 166.5 51.7C174.6 45.1 181.6 55.2 166.5 64.3Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.72s" d="M118.2 86.3C105.1 78.5 111.2 69.7 118.2 75.4C125.2 69.7 131.3 78.5 118.2 86.3Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.71s" d="M93.2 43.7C80.1 35.8 86.2 27.1 93.2 32.8C100.2 27.1 106.3 35.8 93.2 43.7Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.11s" d="M41.6 93.8C27.8 85.5 34.3 76.3 41.6 82.3C49.0 76.3 55.5 85.5 41.6 93.8Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.42s" d="M150.0 187.4C137.0 179.6 143.1 170.8 150.0 176.5C157.0 170.8 163.1 179.6 150.0 187.4Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.67s" d="M235.4 88.0C226.9 82.9 230.9 77.2 235.4 80.9C240.0 77.2 244.0 82.9 235.4 88.0Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.15s" d="M104.0 43.7C92.6 36.8 98.0 29.2 104.0 34.2C110.1 29.2 115.4 36.8 104.0 43.7Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.33s" d="M114.1 175.4C102.8 168.6 108.1 161.0 114.1 165.9C120.2 161.0 125.5 168.6 114.1 175.4Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:2.07s" d="M156.6 200.7C147.5 195.2 151.8 189.1 156.6 193.1C161.5 189.1 165.8 195.2 156.6 200.7Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.59s" d="M211.9 103.1C197.2 94.3 204.1 84.5 211.9 90.9C219.7 84.5 226.6 94.3 211.9 103.1Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:0.99s" d="M98.9 68.7C86.7 61.5 92.4 53.4 98.9 58.7C105.3 53.4 111.0 61.5 98.9 68.7Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.34s" d="M150.3 89.5C137.0 81.6 143.2 72.7 150.3 78.5C157.4 72.7 163.6 81.6 150.3 89.5Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.23s" d="M70.9 61.1C56.9 52.7 63.4 43.4 70.9 49.5C78.4 43.4 84.9 52.7 70.9 61.1Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.35s" d="M132.9 155.2C123.2 149.3 127.7 142.9 132.9 147.1C138.1 142.9 142.6 149.3 132.9 155.2Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:0.95s" d="M145.9 93.9C137.3 88.7 141.3 83.0 145.9 86.7C150.6 83.0 154.6 88.7 145.9 93.9Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.01s" d="M194.7 64.7C179.9 55.8 186.8 45.9 194.7 52.3C202.7 45.9 209.6 55.8 194.7 64.7Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.66s" d="M180.0 169.0C170.2 163.2 174.8 156.6 180.0 160.9C185.3 156.6 189.8 163.2 180.0 169.0Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.68s" d="M157.6 104.2C146.2 97.4 151.5 89.8 157.6 94.8C163.6 89.8 168.9 97.4 157.6 104.2Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.23s" d="M150.4 221.6C140.7 215.8 145.3 209.4 150.4 213.6C155.6 209.4 160.1 215.8 150.4 221.6Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.37s" d="M150.4 158.7C140.8 153.0 145.3 146.6 150.4 150.8C155.4 146.6 159.9 153.0 150.4 158.7Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.39s" d="M252.9 98.7C241.6 92.0 246.9 84.5 252.9 89.4C258.8 84.5 264.1 92.0 252.9 98.7Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.61s" d="M170.8 165.4C157.1 157.1 163.5 148.0 170.8 154.0C178.1 148.0 184.5 157.1 170.8 165.4Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.58s" d="M186.1 98.5C172.7 90.5 178.9 81.5 186.1 87.3C193.2 81.5 199.5 90.5 186.1 98.5Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.30s" d="M184.6 142.1C175.7 136.7 179.8 130.8 184.6 134.6C189.4 130.8 193.5 136.7 184.6 142.1Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.83s" d="M149.8 88.9C135.2 80.2 142.0 70.5 149.8 76.8C157.5 70.5 164.3 80.2 149.8 88.9Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.93s" d="M160.5 164.3C148.2 156.9 154.0 148.7 160.5 154.0C167.1 148.7 172.8 156.9 160.5 164.3Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.22s" d="M150.1 107.1C136.3 98.8 142.8 89.6 150.1 95.5C157.5 89.6 164.0 98.8 150.1 107.1Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.44s" d="M123.4 134.3C109.2 125.8 115.8 116.4 123.4 122.5C130.9 116.4 137.5 125.8 123.4 134.3Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.67s" d="M134.7 56.4C124.6 50.3 129.3 43.5 134.7 47.9C140.1 43.5 144.8 50.3 134.7 56.4Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.46s" d="M142.9 211.3C129.4 203.2 135.7 194.1 142.9 200.0C150.2 194.1 156.5 203.2 142.9 211.3Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.71s" d="M235.4 77.8C220.7 69.0 227.5 59.1 235.4 65.5C243.3 59.1 250.2 69.0 235.4 77.8Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.02s" d="M150.7 176.0C136.9 167.7 143.4 158.5 150.7 164.5C158.1 158.5 164.6 167.7 150.7 176.0Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.73s" d="M105.6 103.7C97.8 99.1 101.5 93.9 105.6 97.2C109.8 93.9 113.4 99.1 105.6 103.7Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.01s" d="M117.2 99.5C105.6 92.5 111.0 84.7 117.2 89.8C123.4 84.7 128.8 92.5 117.2 99.5Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.84s" d="M91.5 74.0C79.0 66.5 84.8 58.2 91.5 63.6C98.1 58.2 103.9 66.5 91.5 74.0Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.47s" d="M140.7 64.5C129.3 57.7 134.6 50.1 140.7 55.0C146.8 50.1 152.1 57.7 140.7 64.5Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:1.70s" d="M123.1 182.4C109.2 174.0 115.7 164.7 123.1 170.8C130.6 164.7 137.1 174.0 123.1 182.4Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.90s" d="M139.9 83.2C131.8 78.3 135.6 72.9 139.9 76.4C144.2 72.9 148.0 78.3 139.9 83.2Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.46s" d="M213.6 98.8C204.7 93.5 208.9 87.5 213.6 91.4C218.4 87.5 222.6 93.5 213.6 98.8Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:2.38s" d="M181.9 69.3C172.1 63.4 176.7 56.9 181.9 61.2C187.1 56.9 191.7 63.4 181.9 69.3Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:2.42s" d="M230.9 102.1C223.3 97.6 226.8 92.5 230.9 95.8C234.9 92.5 238.5 97.6 230.9 102.1Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:0.92s" d="M166.9 183.2C154.1 175.5 160.1 166.9 166.9 172.5C173.8 166.9 179.8 175.5 166.9 183.2Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.44s" d="M150.0 154.5C137.3 146.8 143.2 138.3 150.0 143.8C156.9 138.3 162.8 146.8 150.0 154.5Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.22s" d="M150.0 206.3C142.2 201.7 145.8 196.5 150.0 199.9C154.1 196.5 157.7 201.7 150.0 206.3Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:2.46s" d="M150.0 211.7C139.3 205.3 144.3 198.1 150.0 202.8C155.7 198.1 160.8 205.3 150.0 211.7Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:1.32s" d="M107.9 55.8C92.5 46.5 99.7 36.2 107.9 42.9C116.2 36.2 123.4 46.5 107.9 55.8Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.65s" d="M119.6 140.2C109.7 134.3 114.3 127.8 119.6 132.0C124.8 127.8 129.4 134.3 119.6 140.2Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:2.71s" d="M143.3 111.6C129.1 103.1 135.7 93.6 143.3 99.8C150.8 93.6 157.5 103.1 143.3 111.6Z" fill="#E25A38"/><path class="nz-leaf" style="animation-delay:1.95s" d="M59.4 122.7C50.8 117.6 54.9 111.8 59.4 115.6C64.0 111.8 68.0 117.6 59.4 122.7Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:2.44s" d="M151.3 79.0C138.8 71.4 144.6 63.0 151.3 68.5C158.0 63.0 163.9 71.4 151.3 79.0Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.87s" d="M172.0 143.2C157.0 134.2 164.0 124.1 172.0 130.7C180.0 124.1 187.1 134.2 172.0 143.2Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.60s" d="M64.2 103.0C55.9 98.0 59.8 92.5 64.2 96.0C68.6 92.5 72.5 98.0 64.2 103.0Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.95s" d="M241.8 113.0C229.9 105.9 235.5 98.0 241.8 103.1C248.2 98.0 253.7 105.9 241.8 113.0Z" fill="#D9607F"/><path class="nz-leaf" style="animation-delay:1.47s" d="M139.2 185.2C127.0 177.9 132.7 169.7 139.2 175.0C145.7 169.7 151.4 177.9 139.2 185.2Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.53s" d="M151.8 195.3C143.4 190.3 147.3 184.7 151.8 188.3C156.3 184.7 160.3 190.3 151.8 195.3Z" fill="#B8432B"/><path class="nz-leaf" style="animation-delay:2.41s" d="M159.0 85.0C148.4 78.6 153.3 71.6 159.0 76.2C164.6 71.6 169.5 78.6 159.0 85.0Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:2.67s" d="M150.0 118.3C134.3 108.9 141.7 98.5 150.0 105.3C158.3 98.5 165.7 108.9 150.0 118.3Z" fill="#F6A58C"/><path class="nz-leaf" style="animation-delay:1.21s" d="M137.6 189.4C124.8 181.7 130.8 173.1 137.6 178.7C144.5 173.1 150.5 181.7 137.6 189.4Z" fill="#F2896A"/><path class="nz-leaf" style="animation-delay:0.91s" d="M150.0 207.8C139.1 201.3 144.2 194.0 150.0 198.7C155.8 194.0 160.9 201.3 150.0 207.8Z" fill="#B8432B"/></svg>
+    <h1 style="margin: 4px 0 0; font-size: {{ h1px }}px; line-height: 1.08; font-weight: 500; color: #E25A38; overflow-wrap: break-word">{{ d.kimga }} uchun</h1>
+    <sc-if value="{{ hasDate }}">
+    <p style="margin: 0; font-size: 17px; font-style: italic; color: #7B5547">{{ dateSince }} birga</p>
+    </sc-if>
+  </header>
+
+  <sc-if value="{{ b.maktub }}">
+  <section style="padding: 0 20px 44px">
+    <article style="background: #FFFFFF; border: 1px solid #F8D5C4; border-radius: 20px; padding: 30px 24px 28px; display: flex; flex-direction: column; gap: 14px">
+      <p style="margin: 0; font-size: 20px; font-style: italic; color: #B8432B; overflow-wrap: anywhere">{{ greet }}</p>
+      <p style="margin: 0; font-size: 17px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere">{{ d.matn }}</p>
+      <sc-if value="{{ sign }}">
+      <div style="margin-top: 6px; display: flex; justify-content: flex-end; align-items: center; gap: 12px">
+        <span style="width: 36px; height: 1px; background: #F8D5C4"></span>
+        <p style="margin: 0; font-size: 20px; font-style: italic; color: #B8432B; overflow-wrap: anywhere">{{ sign }}</p>
+      </div>
+      </sc-if>
+    </article>
+  </section>
+  </sc-if>
+
+  <sc-if value="{{ b.sabablar }}">
+  <section style="padding: 8px 24px 44px; display: flex; flex-direction: column; gap: 18px">
+    <h2 style="margin: 0; text-align: center; font-size: 26px; line-height: 1.25; font-weight: 500; color: #3A2016">Seni sevishimning sabablari</h2>
+    <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+      <sc-for list="{{ reasons }}" as="r">
+      <li class="s-li">
+        <span style="flex: none; box-sizing: border-box; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid #E25A38; color: #B8432B; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600">{{ r.n }}</span>
+        <span style="font-size: 18px; line-height: 1.35; overflow-wrap: anywhere">{{ r.t }}</span>
+      </li>
+      </sc-for>
+    </ol>
+  </section>
+  </sc-if>
+
+  <sc-if value="{{ b.galereya }}">
+  <section style="padding: 8px 20px 44px; display: flex; flex-direction: column; gap: 18px">
+    <h2 style="margin: 0; text-align: center; font-size: 26px; line-height: 1.25; font-weight: 500; color: #3A2016">Bizning suratlar</h2>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <sc-for list="{{ gal }}" as="g">
+      <img src="{{ g.src }}" alt="" style="{{ g.st }}display: block; width: 100%; height: 170px; object-fit: cover; border-radius: 14px">
+      </sc-for>
+    </div>
+  </section>
+  </sc-if>
+
+  <sc-if value="{{ b.hisob }}">
+  <section style="padding: 8px 24px 44px">
+    <div style="border-top: 1px solid #F8D5C4; border-bottom: 1px solid #F8D5C4; padding: 28px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
+      <p style="margin: 0; font-size: 16px; color: #7B5547">Biz tanishganimizga</p>
+      <p style="margin: 0; font-size: 64px; line-height: 1.05; font-weight: 600; color: #E25A38; font-variant-numeric: lining-nums tabular-nums">{{ days }}</p>
+      <p style="margin: 0; font-size: 20px">kun bo’ldi</p>
+      <p style="margin: 4px 0 0; font-size: 14px; font-style: italic; color: #7B5547">{{ dateSince }}</p>
+    </div>
+  </section>
+  </sc-if>
+
+  <sc-if value="{{ b.javob }}">
+  <section style="padding: 0 20px 36px">
+    <div style="box-sizing: border-box; min-height: 252px; background: #FFFFFF; border: 1px solid #F8D5C4; border-radius: 20px; padding: 26px 22px; display: flex; flex-direction: column; justify-content: center">
+      <sc-if value="{{ isIdle }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 14px; text-align: center">
+          <h2 style="margin: 0; font-size: 24px; line-height: 1.3; font-weight: 500">{{ from }} javobingni kutadi</h2>
+          <p style="margin: 0; font-size: 16px; line-height: 1.55; color: #7B5547">Bir-ikki so’z bo’lsa ham yetarli.</p>
+          <button type="button" class="s-btn" onClick="{{ startReply }}" style="min-height: 52px; border: 0; border-radius: 14px; background: #C94F33; color: #FFFFFF; font-family: 'Lora', Georgia, serif; font-size: 17px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path class="ico" d="M4 20h4L19 9l-4-4L4 16v4z"></path><path class="ico" d="M13.5 6.5l4 4"></path></svg>
+            Javob berish
+          </button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ isWriting }}" hint-placeholder-val="{{ false }}">
+        <div class="s-swap" style="display: flex; flex-direction: column; gap: 12px">
+          <label for="s-reply" style="font-size: 17px; font-weight: 500">{{ fromGa }} javobing</label>
+          <textarea id="s-reply" class="s-area" rows="3" maxlength="300" onInput="{{ onText }}" placeholder="Shu yerga yoz…" style="box-sizing: border-box; width: 100%; min-height: 96px; padding: 12px 14px; border: 1px solid #EBBBA6; border-radius: 12px; background: #FFFAF6; color: #3A2016; font-family: 'Lora', Georgia, serif; font-size: 16px; line-height: 1.5; resize: none"></textarea>
+          <button type="button" class="s-btn" onClick="{{ send }}" disabled="{{ busy }}" style="min-height: 52px; border: 0; border-radius: 14px; background: #C94F33; color: #FFFFFF; font-family: 'Lora', Georgia, serif; font-size: 17px; font-weight: 600; cursor: pointer">Yuborish</button>
+          <sc-if value="{{ err }}"><p role="alert" style="margin: 0; font-size: 15px; line-height: 1.45; color: #B8432B; text-align: center">{{ err }}</p></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ isSent }}" hint-placeholder-val="{{ false }}">
+        <div class="s-swap" style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #E25A38">
+          <svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><path class="ico" d="M12 20.5s-7.5-4.6-7.5-10.1A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 7.5 2.8c0 5.5-7.5 10.1-7.5 10.1z"></path></svg>
+          <p style="margin: 0; font-size: 21px; font-weight: 500; color: #3A2016">Javobing {{ fromGa }} yuborildi</p>
+          <p style="margin: 0; font-size: 15px; color: #7B5547">U buni hoziroq o’qiydi.</p>
+        </div>
+      </sc-if>
+    </div>
+  </section>
+  </sc-if>
+
+  <footer style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 24px 32px">
+    <svg width="28" height="36" viewBox="0 0 200 260" aria-hidden="true">
+      <path class="rose-stem" d="M100 128 C100 160 96 200 100 252"></path>
+      <path class="rose-back" d="M100 22 C128 14 156 30 156 62 C156 92 132 116 100 118 C68 116 44 92 44 62 C44 30 72 14 100 22 Z"></path>
+      <path class="rose-front" d="M70 58 C70 40 84 30 100 30 C116 30 130 40 130 58 C130 78 116 90 100 90 C84 90 70 78 70 58 Z"></path>
+    </svg>
+    <p style="margin: 0; font-size: 15px; font-style: italic; color: #7B5547">{{ pair }}</p>
+  </footer>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2940}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { reply: 'idle', busy: false, err: '' };
+    this.txt = '';
+  }
+
+  nm(n) { return String(n || '').trim(); }
+  poss(n) { n = this.nm(n); return n ? n + (/[aeiouAEIOU]$/.test(n) ? 'ng' : 'ing') : ''; }
+  ini(n) { const m = this.nm(n).match(/[A-Za-zÀ-ɏЀ-ӿ]/); return m ? m[0].toUpperCase() : ''; }
+  fit(t, px, wpx, k) { const L = Math.max(1, ...String(t || '').split(/\s+/).map((x) => x.length)); return Math.max(14, Math.min(px, Math.floor(wpx / (L * (k || 0.56))))); }
+  numWord(n) { return ['', 'Bir', 'Ikki', 'Uch', 'To’rt', 'Besh', 'Olti', 'Yetti', 'Sakkiz', 'To’qqiz', 'O’n'][n] || ''; }
+  core() {
+    const d = SITE.d, to = this.nm(d.kimga), from = this.nm(d.kimdan);
+    const w = SITE.when(d.tanishgan_sana), el = SITE.elapsed(d.tanishgan_sana);
+    const has = !!w.day, dots = has ? w.dots.split('.') : [];
+    return {
+      to, from, w, el, hasDate: has,
+      fromDan: from ? from + 'dan' : '',
+      fromTo: (from ? from + 'dan ' : '') + SITE.ga(to),
+      greet: 'Azizim ' + to + ',',
+      sign: from ? 'Sening ' + this.poss(from) : '',
+      pair: [from, to].filter(Boolean).join(' va '),
+      mono: [this.ini(from), this.ini(to)].filter(Boolean).join('·'),
+      dateLong: has ? w.dm + ' ' + w.year : '',
+      dateSince: has ? w.dm + ' ' + w.year + '-yildan beri' : '',
+      dateDots: has ? dots.join(' · ') : '',
+      days: SITE.num(el.days || 0)
+    };
+  }
+
+  send() {
+    if (this.state.busy) return;
+    const t = (this.txt || '').trim();
+    if (!t) { this.setState({ err: 'Avval bir-ikki so’z yozing.' }); return; }
+    this.setState({ busy: true, err: '' });
+    SITE.reply(t, '❤️').then(
+      () => this.setState({ reply: 'sent', busy: false }),
+      () => this.setState({ busy: false, err: 'Yuborilmadi. Internetni tekshirib, qayta urinib ko’ring.' })
+    );
+  }
+  renderVals() {
+    const s = this.state, v = this.core(), d = SITE.d;
+    const n = Math.min(6, Math.max(1, SITE.has.photos));
+    return Object.assign(v, {
+      fromGa: SITE.ga(v.from),
+      h1px: this.fit(v.to, 46, 342),
+      reasons: (d.sabablar || []).map((t, i) => ({ n: i + 1, t })),
+      gal: SITE.p.slice(0, n).map((src, i) => ({ src, st: n % 2 && i === n - 1 ? 'grid-column: 1 / -1; ' : '' })),
+      isIdle: s.reply === 'idle',
+      isWriting: s.reply === 'writing',
+      isSent: s.reply === 'sent',
+      busy: s.busy,
+      err: s.err,
+      startReply: () => this.setState({ reply: 'writing' }),
+      onText: (e) => { this.txt = e.target.value; if (this.state.err) this.setState({ err: '' }); },
+      send: () => this.send()
+    });
+  }
+}
+</script>
+</body>
+</html>

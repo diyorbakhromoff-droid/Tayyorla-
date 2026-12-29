@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Oq bayroq</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#456B2A}a:hover{color:#35551F}
+.s-fade{animation:sFade .9s ease both}
+.s-d1{animation-delay:.05s}.s-d2{animation-delay:.18s}.s-d3{animation-delay:.32s}.s-d4{animation-delay:.46s}
+@keyframes sFade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.s-ln{stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.s-ol{stroke-width:2;stroke-linejoin:round}
+.s-stk{stroke-width:1.6}
+.s-chk{stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.s-li{display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid #EBF2E2}
+.s-li:last-child{border-bottom:0}
+.s-btn{transition:transform .15s ease,box-shadow .2s ease}
+.s-btn:active{transform:scale(.98)}
+.s-btn:focus-visible{outline:3px solid #BCD4A6;outline-offset:3px}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+.nz-wave{transform-origin:154px 56px;animation:nz-wave .9s ease-in-out infinite alternate}
+@keyframes nz-wave{from{transform:skewY(-7deg) scaleX(.94)}to{transform:skewY(7deg) scaleX(1.04)}}
+.nz-guy{transform-origin:100px 188px;animation:nz-sway 2.6s ease-in-out infinite alternate}
+@keyframes nz-sway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
+.nz-tear{opacity:0;animation:nz-tear 2.4s ease-in 1s infinite}
+@keyframes nz-tear{0%{opacity:0;transform:translateY(-4px)}25%{opacity:1}80%{opacity:1;transform:translateY(16px)}100%{opacity:0;transform:translateY(22px)}}
+@media (prefers-reduced-motion: reduce){.nz-wave,.nz-guy,.nz-tear{animation:none}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: var(--vh, 100vh); position: relative; overflow: hidden; background: #F3F8EC; color: #23381F; font-family: 'Lora', Georgia, 'Times New Roman', serif; display: flex; flex-direction: column">
+
+  <header style="flex: none; padding: 72px 24px 44px; display: flex; flex-direction: column; align-items: center; gap: 26px; text-align: center">
+    <p class="s-fade s-d1" style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #456B2A">{{ fromTo }}</p>
+
+    <svg class="s-fade s-d2 nz-flag" width="220" height="200" viewBox="0 0 220 200" aria-hidden="true" style="display: block; overflow: visible">
+      <ellipse cx="100" cy="190" rx="70" ry="7" fill="#DDE9CF"></ellipse>
+      <path d="M152 30V176" stroke="#8A6A45" stroke-width="6" stroke-linecap="round"></path>
+      <g class="nz-wave"><path d="M154 32C170 24 184 42 214 32V78C186 90 172 68 154 80Z" fill="#FFFFFF" stroke="#5E8C3A" stroke-width="2.5" stroke-linejoin="round"></path></g>
+      <g class="nz-guy">
+        <path d="M58 188C54 150 66 126 100 126S146 150 142 188Z" fill="#8FB56C"></path>
+        <circle cx="100" cy="88" r="46" fill="#FFDDC2"></circle>
+        <path d="M56 80C58 46 80 36 100 36C124 36 144 50 145 80C128 70 116 56 110 50C96 70 76 78 56 80Z" fill="#5A3A28"></path>
+        <path d="M73 92l15 -6M127 92l-15 -6" stroke="#3A2016" stroke-width="3" stroke-linecap="round"></path>
+        <circle cx="83" cy="101" r="5" fill="#3A2016"></circle><circle cx="117" cy="101" r="5" fill="#3A2016"></circle>
+        <circle cx="84.5" cy="99" r="1.7" fill="#FFFFFF"></circle><circle cx="118.5" cy="99" r="1.7" fill="#FFFFFF"></circle>
+        <ellipse cx="70" cy="112" rx="9" ry="5" fill="#F4A6A0" opacity=".7"></ellipse><ellipse cx="130" cy="112" rx="9" ry="5" fill="#F4A6A0" opacity=".7"></ellipse>
+        <path d="M90 119q10 -8 20 0" stroke="#A8503C" stroke-width="3" fill="none" stroke-linecap="round"></path>
+        <path class="nz-tear" d="M76 108q-7 11 0 13q7 -2 0 -13Z" fill="#7CC3EF"></path>
+        <path d="M132 156Q146 152 152 138" stroke="#8FB56C" stroke-width="14" fill="none" stroke-linecap="round"></path>
+        <circle cx="152" cy="138" r="9" fill="#FFDDC2"></circle>
+      </g>
+    </svg>
+
+    <div class="s-fade s-d3" style="display: flex; flex-direction: column; gap: 14px">
+      <h1 style="margin: 0; font-size: 40px; line-height: 1.12; font-weight: 500; letter-spacing: -0.01em; color: #23381F; overflow-wrap: anywhere">{{ d.kimga }}, <span style="font-style: italic; color: #5E8C3A">kechirasanmi?</span></h1>
+      <p style="margin: 0; font-size: 17px; line-height: 1.6; color: #46543C">Taslim bo’ldim — oq bayroq ko’tardim. Gaplarimni oxirigacha o’qib ko’r.</p>
+    </div>
+
+    <div class="s-fade s-d4" aria-hidden="true" style="display: flex; gap: 8px">
+      <span style="width: 5px; height: 5px; border-radius: 50%; background: #BCD4A6"></span>
+      <span style="width: 5px; height: 5px; border-radius: 50%; background: #5E8C3A"></span>
+      <span style="width: 5px; height: 5px; border-radius: 50%; background: #BCD4A6"></span>
+    </div>
+  </header>
+
+  <sc-if value="{{ b.maktub }}" hint-placeholder-val="{{ true }}">
+    <section style="flex: none; padding: 0 20px 56px">
+      <article style="background: #FFFFFF; border: 1px solid #DCE8CF; border-radius: 18px; padding: 30px 24px 28px; display: flex; flex-direction: column; gap: 18px">
+        <p style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #456B2A">Chin dildan</p>
+        <p style="margin: 0; font-size: 17px; line-height: 1.7; color: #2F4429; white-space: pre-line; overflow-wrap: anywhere">{{ d.matn }}</p>
+        <p style="margin: 0; align-self: flex-end; font-size: 24px; font-style: italic; color: #5E8C3A">{{ d.kimdan }}</p>
+      </article>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{ b.vadalar }}" hint-placeholder-val="{{ true }}">
+    <section style="flex: none; padding: 0 20px 56px; display: flex; flex-direction: column; gap: 18px">
+      <h2 style="margin: 0; font-size: 28px; line-height: 1.2; font-weight: 500; text-align: center; color: #23381F">Va’dalarim</h2>
+      <ul style="list-style: none; margin: 0; padding: 4px 20px; background: #FFFFFF; border: 1px solid #DCE8CF; border-radius: 18px; display: flex; flex-direction: column">
+        <sc-for list="{{ d.vadalar }}" as="v" hint-placeholder-count="4">
+          <li class="s-li">
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10.5" fill="#EAF2E0" stroke="#5E8C3A" class="s-stk"></circle><path d="M7.6 12.4 L10.6 15.4 L16.4 9" stroke="#456B2A" class="s-chk"></path></svg>
+            <span style="font-size: 17px; line-height: 1.4; color: #2F4429">{{ v }}</span>
+          </li>
+        </sc-for>
+      </ul>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{ b.galereya }}" hint-placeholder-val="{{ true }}">
+    <section style="flex: none; padding: 0 20px 56px">
+      <figure style="margin: 0; display: flex; flex-direction: column; gap: 12px">
+        <img src="{{ p.0 }}" alt="" style="width: 350px; height: 250px; object-fit: cover; border-radius: 16px; display: block">
+        <figcaption style="font-size: 15px; font-style: italic; line-height: 1.5; color: #46543C; text-align: center">Eng qadrli lahzalarimizdan biri.</figcaption>
+      </figure>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{ b.javob }}" hint-placeholder-val="{{ true }}">
+    <section style="flex: 1 1 0; min-height: 240px; padding: 8px 24px 48px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+      <h2 style="margin: 0; font-size: 30px; line-height: 1.2; font-weight: 500; color: #23381F">Kechirasanmi?</h2>
+      <p style="margin: 0 0 8px; font-size: 16px; line-height: 1.6; color: #46543C">Javobingni kutaman. Bitta so’zing kifoya.</p>
+      <sc-if value="{{ waiting }}" hint-placeholder-val="{{ true }}">
+        <button type="button" class="s-btn" onClick="{{ forgive }}" style="min-width: 220px; height: 56px; padding: 0 32px; border: 0; border-radius: 28px; background: #55802F; color: #FFFFFF; font-family: inherit; font-size: 18px; font-weight: 600; cursor: pointer; box-shadow: 0 10px 24px -12px rgba(85, 128, 47, 0.7)">Kechirdim</button>
+      </sc-if>
+      <sc-if value="{{ forgiven }}" hint-placeholder-val="{{ false }}">
+        <div class="s-fade" role="status" style="width: 342px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 24px; background: #FFFFFF; border: 1px solid #DCE8CF; border-radius: 18px">
+          <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 C5.5 15.6 3.5 12.4 3.5 9.4 C3.5 6.8 5.5 5 7.8 5 C9.6 5 11.1 6 12 7.6 C12.9 6 14.4 5 16.2 5 C18.5 5 20.5 6.8 20.5 9.4 C20.5 12.4 18.5 15.6 12 20 Z" fill="#5E8C3A"></path></svg>
+          <p style="margin: 0; font-size: 21px; font-weight: 500; color: #23381F">Rahmat, {{ d.kimga }}.</p>
+          <p style="margin: 0; font-size: 16px; line-height: 1.6; color: #46543C; white-space: pre-line">{{ thanks }}</p>
+        </div>
+      </sc-if>
+    </section>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2200}}'>
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    this.state = { forgiven: false };
+  }
+  renderVals() {
+    const s = this.state || {};
+    const d = SITE.d;
+    return {
+      fromTo: (d.kimdan || '') + 'dan ' + SITE.ga(d.kimga),
+      thanks: d.javob_matni || 'Ishonchingni oqlayman. Bu gal so’z bilan emas, ishim bilan.',
+      waiting: !s.forgiven,
+      forgiven: !!s.forgiven,
+      forgive: () => { this.setState({ forgiven: true }); SITE.reply('Kechirdim', '🤗'); }
+    };
+  }
+}
+</script>
+</body>
+</html>
